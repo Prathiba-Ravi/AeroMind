@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand palette */
+  --color-midnight: #071522;
+  --color-ocean: #102b40;
+  --color-aviation: #4d91ac;
+  --color-gold: #d6b77b;
+  --color-soft: #f3f5f6;
+
+  /* Typography */
+  --font-display: "Cormorant Garamond", ui-serif, Georgia, serif;
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-midnight);
+  }
+  body {
+    @apply bg-midnight text-soft font-sans antialiased;
+  }
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-midnight);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Small uppercase label used above headings */
+  .eyebrow {
+    @apply font-mono text-[11px] uppercase tracking-[0.28em] text-gold;
+  }
+  /* Thin gold rule used as a recurring editorial detail */
+  .rule-gold {
+    @apply h-px w-12 bg-gold/70;
+  }
+}
+
+/* Accessibility: CSS animations and transitions stop for users who ask */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
