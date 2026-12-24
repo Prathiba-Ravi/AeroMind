@@ -1,6 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -14,18 +14,24 @@ from app.db.base import Base
 from app.models import (
     Airline,
     Airport,
+    ConnectionAnalysis,
     DataSource,
     DisruptionEvent,
     Flight,
     FlightSnapshot,
     FlightStatus,
+    Journey,
+    JourneySegment,
 )
 from app.repositories.disruptions import DisruptionEventRepository
 from app.repositories.flights import FlightRepository, FlightSnapshotRepository
 from scripts.seed_mock_data import (
+    AIRPORT_TIMEZONES,
+    AIRPORTS,
     CANCELLED_FLIGHT_INDICES,
     DELAYED_FLIGHT_INDICES,
     build_flight_seeds,
+    flight_duration,
     seed_mock_data,
 )
 
@@ -77,6 +83,7 @@ def _new_flight() -> Flight:
             name="Test Origin Airport",
             city="Test City",
             country_code="US",
+            timezone="America/New_York",
             latitude=40,
             longitude=-73,
             is_sample=True,
@@ -86,6 +93,7 @@ def _new_flight() -> Flight:
             name="Test Destination Airport",
             city="Test City",
             country_code="US",
+            timezone="America/Chicago",
             latitude=41,
             longitude=-72,
             is_sample=True,
@@ -172,7 +180,8 @@ def test_disruption_dedupe_key_rejects_duplicate(isolated_test_database) -> None
 
 def test_mock_seed_is_idempotent(isolated_test_database) -> None:
     async def exercise(factory: async_sessionmaker[AsyncSession]) -> None:
-        seeds = build_flight_seeds()
+        start_date = date(2027, 1, 1)
+        seeds = build_flight_seeds(start_date)
         flight_numbers = [seed.flight_number for seed in seeds]
         disruption_keys = [
             f"mock:{seed.flight_number}:{seed.status.value}:{seed.departure_at.isoformat()}"
@@ -180,7 +189,7 @@ def test_mock_seed_is_idempotent(isolated_test_database) -> None:
             if seed.index in DELAYED_FLIGHT_INDICES | CANCELLED_FLIGHT_INDICES
         ]
 
-        async def seeded_counts() -> tuple[int, int, int]:
+        async def seeded_counts() -> tuple[int, int, int, int, int]:
             async with factory() as session:
                 flights = await session.scalar(
                     select(func.count(Flight.id)).where(
@@ -198,14 +207,117 @@ def test_mock_seed_is_idempotent(isolated_test_database) -> None:
                         DisruptionEvent.dedupe_key.in_(disruption_keys)
                     )
                 )
-                return int(flights or 0), int(snapshots or 0), int(disruptions or 0)
+                airports = await session.scalar(
+                    select(func.count(Airport.id)).where(
+                        Airport.iata_code.in_([airport[0] for airport in AIRPORTS]),
+                        Airport.is_sample.is_(True),
+                        Airport.timezone.is_not(None),
+                    )
+                )
+                analyses = await session.scalar(
+                    select(func.count(ConnectionAnalysis.id))
+                    .join(Journey)
+                    .where(Journey.name == "Sample JFK-LAX-ORD tight connection")
+                )
+                return (
+                    int(flights or 0),
+                    int(snapshots or 0),
+                    int(disruptions or 0),
+                    int(airports or 0),
+                    int(analyses or 0),
+                )
 
-        await seed_mock_data(factory)
+        await seed_mock_data(factory, start_date)
         first_counts = await seeded_counts()
-        await seed_mock_data(factory)
+        async with factory() as session:
+            journey = await session.scalar(
+                select(Journey).where(Journey.name == "Sample JFK-LAX-ORD tight connection")
+            )
+            assert journey is not None
+            segments = (
+                await session.scalars(
+                    select(JourneySegment)
+                    .where(JourneySegment.journey_id == journey.id)
+                    .order_by(JourneySegment.sequence_number)
+                )
+            ).all()
+            assert len(segments) == 2
+            first = await session.get(Flight, segments[0].flight_id)
+            second = await session.get(Flight, segments[1].flight_id)
+            assert first is not None and second is not None
+            assert first.status is FlightStatus.DELAYED
+            first_snapshot = await session.scalar(
+                select(FlightSnapshot)
+                .where(FlightSnapshot.flight_id == first.id)
+                .where(FlightSnapshot.status == FlightStatus.DELAYED)
+                .order_by(FlightSnapshot.fetched_at.desc())
+            )
+            assert first_snapshot is not None
+            assert (
+                first_snapshot.estimated_departure_at
+                == first.scheduled_departure_at + timedelta(minutes=45)
+            )
+            assert (
+                first_snapshot.estimated_arrival_at
+                == first.scheduled_arrival_at + timedelta(minutes=45)
+            )
+            assert second.scheduled_departure_at - first.scheduled_arrival_at == timedelta(
+                minutes=35
+            )
+            lax = await session.scalar(select(Airport).where(Airport.iata_code == "LAX"))
+            ord_airport = await session.scalar(select(Airport).where(Airport.iata_code == "ORD"))
+            assert lax is not None and ord_airport is not None
+            alternates = await session.scalar(
+                select(func.count(Flight.id)).where(
+                    Flight.origin_airport_id == lax.id,
+                    Flight.destination_airport_id == ord_airport.id,
+                    Flight.scheduled_departure_at > second.scheduled_departure_at,
+                    Flight.scheduled_departure_at
+                    <= second.scheduled_departure_at + timedelta(hours=24),
+                )
+            )
+            assert int(alternates or 0) >= 2
+
+        await seed_mock_data(factory, start_date)
         second_counts = await seeded_counts()
 
-        assert first_counts == (200, 200, 11)
+        assert first_counts[0] == 200
+        assert first_counts[1] >= 200
+        assert first_counts[2:] == (12, 30, 0)
         assert second_counts == first_counts
 
     isolated_test_database(exercise)
+
+
+def test_sample_flights_follow_route_distance_and_connection_schedule() -> None:
+    seeds = build_flight_seeds(date(2027, 1, 1))
+    for seed in seeds:
+        assert seed.arrival_at - seed.departure_at == flight_duration(
+            seed.origin_code,
+            seed.destination_code,
+        )
+
+    inbound, outbound = seeds[:2]
+    assert (inbound.origin_code, inbound.destination_code) == ("JFK", "LAX")
+    assert (outbound.origin_code, outbound.destination_code) == ("LAX", "ORD")
+    assert inbound.status.value == "delayed"
+    assert outbound.departure_at - inbound.arrival_at == timedelta(minutes=35)
+
+    alternates = [
+        seed
+        for seed in seeds[2:]
+        if seed.origin_code == "LAX"
+        and seed.destination_code == "ORD"
+        and outbound.departure_at < seed.departure_at <= outbound.departure_at + timedelta(hours=24)
+    ]
+    assert len(alternates) >= 2
+    assert len({airport[0] for airport in AIRPORTS}) == 30
+    assert set(AIRPORT_TIMEZONES) == {airport[0] for airport in AIRPORTS}
+
+
+def test_default_sample_flight_date_is_tomorrow_utc() -> None:
+    expected_date = datetime.now(UTC).date() + timedelta(days=1)
+    first = build_flight_seeds()[0]
+
+    assert first.departure_at.date() == expected_date
+    assert first.departure_at.tzinfo is UTC

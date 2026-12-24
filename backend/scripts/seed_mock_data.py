@@ -1,8 +1,10 @@
+import argparse
 import asyncio
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from math import asin, cos, radians, sin, sqrt
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -11,7 +13,6 @@ from app.db.session import get_session_factory
 from app.models import (
     Airline,
     Airport,
-    ConnectionAnalysis,
     DataSource,
     DisruptionEvent,
     Flight,
@@ -22,8 +23,6 @@ from app.models import (
     User,
 )
 
-SEED_START = datetime(2026, 12, 24, 0, 0, tzinfo=UTC)
-FETCHED_AT = SEED_START
 AIRPORTS = (
     ("JFK", "KJFK", "John F. Kennedy International Airport", "New York", "US", 40.6413, -73.7781),
     ("LAX", "KLAX", "Los Angeles International Airport", "Los Angeles", "US", 33.9416, -118.4085),
@@ -88,13 +87,45 @@ AIRPORTS = (
     ("SYD", "YSSY", "Sydney Kingsford Smith Airport", "Sydney", "AU", -33.9399, 151.1753),
     ("MEL", "YMML", "Melbourne Airport", "Melbourne", "AU", -37.6690, 144.8410),
 )
+AIRPORT_TIMEZONES = {
+    "JFK": "America/New_York",
+    "LAX": "America/Los_Angeles",
+    "ORD": "America/Chicago",
+    "ATL": "America/New_York",
+    "SFO": "America/Los_Angeles",
+    "SEA": "America/Los_Angeles",
+    "BOS": "America/New_York",
+    "MIA": "America/New_York",
+    "DFW": "America/Chicago",
+    "DEN": "America/Denver",
+    "IAD": "America/New_York",
+    "LAS": "America/Los_Angeles",
+    "LHR": "Europe/London",
+    "CDG": "Europe/Paris",
+    "FRA": "Europe/Berlin",
+    "AMS": "Europe/Amsterdam",
+    "MAD": "Europe/Madrid",
+    "FCO": "Europe/Rome",
+    "ZRH": "Europe/Zurich",
+    "IST": "Europe/Istanbul",
+    "HND": "Asia/Tokyo",
+    "NRT": "Asia/Tokyo",
+    "SIN": "Asia/Singapore",
+    "HKG": "Asia/Hong_Kong",
+    "DEL": "Asia/Kolkata",
+    "BOM": "Asia/Kolkata",
+    "DXB": "Asia/Dubai",
+    "DOH": "Asia/Qatar",
+    "SYD": "Australia/Sydney",
+    "MEL": "Australia/Melbourne",
+}
 AIRLINES = (
     ("SMP1", "Nimbus Sample Air"),
     ("SMP2", "Meridian Sample Air"),
     ("SMP3", "Tandem Sample Air"),
     ("SMP4", "Orbit Sample Air"),
 )
-DELAYED_FLIGHT_INDICES = {4, 22, 63, 101, 144, 191}
+DELAYED_FLIGHT_INDICES = {0, 4, 22, 63, 101, 144, 191}
 CANCELLED_FLIGHT_INDICES = {7, 43, 88, 121, 176}
 
 
@@ -110,28 +141,59 @@ class FlightSeed:
     status: FlightStatus
 
 
-def build_flight_seeds() -> list[FlightSeed]:
+def great_circle_distance_km(origin_code: str, destination_code: str) -> float:
+    airports_by_code = {airport[0]: airport for airport in AIRPORTS}
+    origin = airports_by_code[origin_code]
+    destination = airports_by_code[destination_code]
+    origin_latitude, destination_latitude = radians(origin[5]), radians(destination[5])
+    latitude_delta = destination_latitude - origin_latitude
+    longitude_delta = radians(destination[6] - origin[6])
+    haversine = (
+        sin(latitude_delta / 2) ** 2
+        + cos(origin_latitude) * cos(destination_latitude) * sin(longitude_delta / 2) ** 2
+    )
+    return 6371.0088 * 2 * asin(sqrt(haversine))
+
+
+def flight_duration(origin_code: str, destination_code: str) -> timedelta:
+    distance_hours = great_circle_distance_km(origin_code, destination_code) / 800
+    return timedelta(hours=distance_hours) + timedelta(minutes=30)
+
+
+def build_flight_seeds(start_date: date | None = None) -> list[FlightSeed]:
     seeds = []
     airport_codes = [airport[0] for airport in AIRPORTS]
+    start_at = datetime.combine(
+        start_date or (datetime.now(UTC).date() + timedelta(days=1)),
+        time.min,
+        tzinfo=UTC,
+    )
+    first_departure = start_at + timedelta(hours=6)
+    first_arrival = first_departure + flight_duration("JFK", "LAX")
+    connecting_departure = first_arrival + timedelta(minutes=35)
     for index in range(200):
         day_index, daily_index = divmod(index, 40)
         if index == 0:
-            origin_index, destination_index = 0, 1
-            departure_at = SEED_START + timedelta(hours=5)
-            duration = timedelta(hours=2)
+            origin_code, destination_code = "JFK", "LAX"
+            departure_at = first_departure
         elif index == 1:
-            origin_index, destination_index = 1, 2
-            departure_at = SEED_START + timedelta(hours=7, minutes=35)
-            duration = timedelta(hours=2)
+            origin_code, destination_code = "LAX", "ORD"
+            departure_at = connecting_departure
+        elif index in {2, 3}:
+            origin_code, destination_code = "LAX", "ORD"
+            departure_at = connecting_departure + timedelta(hours=4 if index == 2 else 12)
         else:
             origin_index = (index * 7 + day_index) % len(airport_codes)
             destination_index = (origin_index + 1 + index % 11) % len(airport_codes)
-            departure_at = SEED_START + timedelta(
+            origin_code, destination_code = (
+                airport_codes[origin_index],
+                airport_codes[destination_index],
+            )
+            departure_at = start_at + timedelta(
                 days=day_index,
                 hours=8 + daily_index // 3,
                 minutes=(daily_index % 3) * 20,
             )
-            duration = timedelta(hours=2, minutes=(index % 8) * 20)
         airline_code = AIRLINES[index % len(AIRLINES)][0]
         status = (
             FlightStatus.CANCELLED
@@ -145,10 +207,10 @@ def build_flight_seeds() -> list[FlightSeed]:
                 index=index,
                 airline_code=airline_code,
                 flight_number=f"{airline_code}-{index + 1:03}",
-                origin_code=airport_codes[origin_index],
-                destination_code=airport_codes[destination_index],
+                origin_code=origin_code,
+                destination_code=destination_code,
                 departure_at=departure_at,
-                arrival_at=departure_at + duration,
+                arrival_at=departure_at + flight_duration(origin_code, destination_code),
                 status=status,
             )
         )
@@ -167,6 +229,7 @@ async def _add_missing_airports(session: AsyncSession) -> tuple[dict[str, Airpor
                 name=name,
                 city=city,
                 country_code=country,
+                timezone=AIRPORT_TIMEZONES[iata],
                 latitude=latitude,
                 longitude=longitude,
                 is_sample=True,
@@ -174,6 +237,9 @@ async def _add_missing_airports(session: AsyncSession) -> tuple[dict[str, Airpor
             session.add(airport)
             existing[iata] = airport
             added += 1
+        else:
+            existing[iata].is_sample = True
+            existing[iata].timezone = AIRPORT_TIMEZONES[iata]
     await session.flush()
     return existing, added
 
@@ -188,6 +254,9 @@ async def _add_missing_airlines(session: AsyncSession) -> tuple[dict[str, Airlin
             session.add(airline)
             existing[code] = airline
             added += 1
+        else:
+            existing[code].name = name
+            existing[code].is_fictional = True
     await session.flush()
     return existing, added
 
@@ -197,7 +266,7 @@ async def _add_missing_flights(
     airport_by_code: dict[str, Airport],
     airline_by_code: dict[str, Airline],
     seeds: Sequence[FlightSeed],
-) -> tuple[dict[str, Flight], int]:
+) -> tuple[dict[str, Flight], int, int]:
     rows = (
         await session.scalars(
             select(Flight).where(
@@ -208,30 +277,33 @@ async def _add_missing_flights(
     ).all()
     existing = {flight.flight_number: flight for flight in rows}
     added = 0
+    updated = 0
     for seed in seeds:
-        if seed.flight_number in existing:
-            continue
-        flight = Flight(
-            airline=airline_by_code[seed.airline_code],
-            flight_number=seed.flight_number,
-            origin_airport=airport_by_code[seed.origin_code],
-            destination_airport=airport_by_code[seed.destination_code],
-            scheduled_departure_at=seed.departure_at,
-            scheduled_arrival_at=seed.arrival_at,
-            status=seed.status,
-            data_source=DataSource.MOCK,
-        )
-        session.add(flight)
-        existing[seed.flight_number] = flight
-        added += 1
+        flight = existing.get(seed.flight_number)
+        if flight is None:
+            flight = Flight(flight_number=seed.flight_number)
+            session.add(flight)
+            existing[seed.flight_number] = flight
+            added += 1
+        else:
+            updated += 1
+        flight.airline = airline_by_code[seed.airline_code]
+        flight.origin_airport = airport_by_code[seed.origin_code]
+        flight.destination_airport = airport_by_code[seed.destination_code]
+        flight.scheduled_departure_at = seed.departure_at
+        flight.scheduled_arrival_at = seed.arrival_at
+        flight.status = seed.status
+        flight.data_source = DataSource.MOCK
     await session.flush()
-    return existing, added
+    return existing, added, updated
 
 
 def _snapshot_hash(seed: FlightSeed) -> str:
     payload = "|".join(
         (
             seed.flight_number,
+            seed.origin_code,
+            seed.destination_code,
             seed.status.value,
             seed.departure_at.isoformat(),
             seed.arrival_at.isoformat(),
@@ -269,7 +341,7 @@ async def _add_missing_snapshots(
                     seed.arrival_at + delay if seed.status is FlightStatus.DELAYED else None
                 ),
                 data_source=DataSource.MOCK,
-                fetched_at=FETCHED_AT,
+                fetched_at=datetime.now(UTC),
                 content_hash=content_hash,
             )
         )
@@ -291,15 +363,18 @@ async def _add_missing_disruptions(
         f"mock:{seed.flight_number}:{seed.status.value}:{seed.departure_at.isoformat()}"
         for seed in affected
     ]
-    existing = set(
-        (
-            await session.scalars(
-                select(DisruptionEvent.dedupe_key).where(
-                    DisruptionEvent.dedupe_key.in_(dedupe_keys)
-                )
+    existing_rows = (
+        await session.scalars(
+            select(DisruptionEvent).where(
+                DisruptionEvent.data_source == DataSource.MOCK,
+                DisruptionEvent.dedupe_key.like("mock:SMP%"),
             )
-        ).all()
-    )
+        )
+    ).all()
+    existing = {row.dedupe_key for row in existing_rows}
+    for row in existing_rows:
+        if row.dedupe_key not in dedupe_keys:
+            await session.delete(row)
     added = 0
     for seed, dedupe_key in zip(affected, dedupe_keys, strict=True):
         if dedupe_key in existing:
@@ -320,7 +395,7 @@ async def _add_missing_disruptions(
     return added
 
 
-async def _ensure_tight_connection_scenario(
+async def _ensure_sample_journey(
     session: AsyncSession,
     flights_by_number: dict[str, Flight],
     seeds: Sequence[FlightSeed],
@@ -334,11 +409,20 @@ async def _ensure_tight_connection_scenario(
     journey = await session.scalar(
         select(Journey).where(
             Journey.user_id == user.id,
-            Journey.name == "Sample tight connection",
+            Journey.name == "Sample JFK-LAX-ORD tight connection",
         )
     )
     if journey is None:
-        journey = Journey(user=user, name="Sample tight connection")
+        journey = await session.scalar(
+            select(Journey).where(
+                Journey.user_id == user.id,
+                Journey.name == "Sample tight connection",
+            )
+        )
+        if journey is not None:
+            journey.name = "Sample JFK-LAX-ORD tight connection"
+    if journey is None:
+        journey = Journey(user=user, name="Sample JFK-LAX-ORD tight connection")
         session.add(journey)
         await session.flush()
 
@@ -347,60 +431,40 @@ async def _ensure_tight_connection_scenario(
         await session.scalars(select(JourneySegment).where(JourneySegment.journey_id == journey.id))
     ).all()
     by_sequence = {segment.sequence_number: segment for segment in existing_segments}
+    segments_added = 0
     for sequence_number, seed in enumerate(selected_seeds, start=1):
+        flight = flights_by_number[seed.flight_number]
         if sequence_number not in by_sequence:
             segment = JourneySegment(
                 journey=journey,
-                flight=flights_by_number[seed.flight_number],
+                flight=flight,
                 sequence_number=sequence_number,
             )
             session.add(segment)
             by_sequence[sequence_number] = segment
+            segments_added += 1
+        else:
+            by_sequence[sequence_number].flight = flight
     await session.flush()
 
-    inbound = by_sequence[1]
-    outbound = by_sequence[2]
-    analysis = await session.scalar(
-        select(ConnectionAnalysis).where(
-            ConnectionAnalysis.journey_id == journey.id,
-            ConnectionAnalysis.inbound_segment_id == inbound.id,
-            ConnectionAnalysis.outbound_segment_id == outbound.id,
-        )
-    )
-    if analysis is not None:
-        return 0
-    session.add(
-        ConnectionAnalysis(
-            journey=journey,
-            inbound_segment=inbound,
-            outbound_segment=outbound,
-            minimum_minutes=45,
-            available_minutes=35,
-            risk_score=0.85,
-            assessment="Sample tight connection: only 35 minutes are available.",
-        )
-    )
-    await session.flush()
-    return 1
+    return segments_added
 
 
 async def seed_mock_data(
     session_factory: async_sessionmaker[AsyncSession] | None = None,
+    start_date: date | None = None,
 ) -> dict[str, int]:
     factory = session_factory or get_session_factory()
-    seeds = build_flight_seeds()
+    seeds = build_flight_seeds(start_date)
     async with factory() as session:
         airport_by_code, airports_added = await _add_missing_airports(session)
         airline_by_code, airlines_added = await _add_missing_airlines(session)
-        flights_by_number, flights_added = await _add_missing_flights(
-            session,
-            airport_by_code,
-            airline_by_code,
-            seeds,
+        flights_by_number, flights_added, flights_updated = await _add_missing_flights(
+            session, airport_by_code, airline_by_code, seeds
         )
         snapshots_added = await _add_missing_snapshots(session, flights_by_number, seeds)
         disruptions_added = await _add_missing_disruptions(session, flights_by_number, seeds)
-        analyses_added = await _ensure_tight_connection_scenario(
+        journey_segments_added = await _ensure_sample_journey(
             session,
             flights_by_number,
             seeds,
@@ -410,17 +474,25 @@ async def seed_mock_data(
         "airports": airports_added,
         "airlines": airlines_added,
         "flights": flights_added,
+        "flights_updated": flights_updated,
         "snapshots": snapshots_added,
         "disruptions": disruptions_added,
-        "connection_analyses": analyses_added,
+        "journey_segments": journey_segments_added,
     }
 
 
-async def main() -> None:
-    counts = await seed_mock_data()
+async def main(start_date: date) -> None:
+    counts = await seed_mock_data(start_date=start_date)
     for kind, count in counts.items():
         print(f"{kind}: {count} inserted")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description="Seed AeroMind with deterministic sample data.")
+    parser.add_argument(
+        "--start-date",
+        type=date.fromisoformat,
+        default=datetime.now(UTC).date() + timedelta(days=1),
+        help="First flight date in UTC (YYYY-MM-DD; defaults to tomorrow)",
+    )
+    asyncio.run(main(parser.parse_args().start_date))
