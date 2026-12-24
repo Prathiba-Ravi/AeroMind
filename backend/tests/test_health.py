@@ -29,3 +29,16 @@ def test_cors_does_not_allow_untrusted_origin() -> None:
 
     assert response.status_code == 200
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_database_health_reports_unavailable_database(monkeypatch) -> None:
+    def missing_database_url():
+        raise RuntimeError("DATABASE_URL is not configured")
+
+    monkeypatch.setattr("app.main.get_engine", missing_database_url)
+    response = TestClient(app).get("/health/db")
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "Database unavailable; see server logs for the connection error"
+    }

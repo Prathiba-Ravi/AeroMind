@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "staging", "production"] = "development"
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:5173"]
+    database_url: str | None = None
 
 
 @lru_cache

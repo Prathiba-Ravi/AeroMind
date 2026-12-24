@@ -9,5 +9,8 @@ AeroMind follows a **modular monolith** architecture under `backend/app/`:
 - `providers/` — External/mock flight data adapters behind `FlightDataProvider`
 - `llm/` — AI assistant adapters behind `LLMProvider`
 - `workers/` — Background polling and notification tasks (Celery, added later)
+
+The backend uses async SQLAlchemy with asyncpg. Set `DATABASE_URL` in the backend
+environment to configure the PostgreSQL connection; Alembic migrations use the same setting.
 - `models/` — SQLAlchemy ORM models
 - `schemas/` — Pydantic v2 contracts
