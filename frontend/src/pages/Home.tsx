@@ -1,5 +1,6 @@
 import { Navbar } from '../components/layout/Navbar.tsx'
 import { Hero } from '../components/home/Hero.tsx'
+import { ApiStatusChip } from '../components/ui/ApiStatusChip.tsx'
 
 export default function Home() {
   return (
@@ -51,11 +52,14 @@ export default function Home() {
           aria-label="About AeroMind placeholder"
           className="border-t border-soft/10 bg-ocean/35 px-6 py-24 md:px-12 lg:px-16"
         >
-          <div className="mx-auto max-w-7xl">
-            <p className="eyebrow">AeroMind · Public Preview</p>
-            <p className="mt-4 max-w-lg font-sans text-sm leading-relaxed text-soft/60">
-              Discover flights. Explore possibilities. Travel smarter.
-            </p>
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="eyebrow">AeroMind · Public Preview</p>
+              <p className="mt-4 max-w-lg font-sans text-sm leading-relaxed text-soft/60">
+                Discover flights. Explore possibilities. Travel smarter.
+              </p>
+            </div>
+            <ApiStatusChip />
           </div>
         </section>
       </main>

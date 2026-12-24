@@ -13,3 +13,19 @@ def test_health_returns_ok() -> None:
         "service": "aeromind-api",
         "version": "0.1.0",
     }
+
+
+def test_cors_allows_configured_vite_origin() -> None:
+    client = TestClient(app)
+    response = client.get("/health", headers={"Origin": "http://localhost:5173"})
+
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+def test_cors_does_not_allow_untrusted_origin() -> None:
+    client = TestClient(app)
+    response = client.get("/health", headers={"Origin": "https://evil.example.com"})
+
+    assert response.status_code == 200
+    assert "access-control-allow-origin" not in response.headers
