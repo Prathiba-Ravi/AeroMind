@@ -18,5 +18,10 @@ alerts, connection analysis, rescue options, and chat messages. A journey contai
 flight segments; each flight links to its airline and origin/destination airports and keeps
 an append-only history of snapshots. Disruption events can produce alerts, and a connection
 analysis links two journey segments to suggested rescue options.
+
+Airport timezones use IANA names. Connection risk is categorized as `SAFE`, `TIGHT`,
+`AT_RISK`, or `MISSED`; chat fact references are stored as a JSON list. To create or refresh
+the fictional sample schedule, run `uv run python -m scripts.seed_mock_data` from `backend/`.
+The optional `--start-date YYYY-MM-DD` selects the UTC start date; it defaults to tomorrow.
 - `models/` — SQLAlchemy ORM models
 - `schemas/` — Pydantic v2 contracts

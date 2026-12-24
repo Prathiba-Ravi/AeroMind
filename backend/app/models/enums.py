@@ -18,6 +18,13 @@ class FlightStatus(StrEnum):
     DIVERTED = "diverted"
 
 
+class RiskLevel(StrEnum):
+    SAFE = "SAFE"
+    TIGHT = "TIGHT"
+    AT_RISK = "AT_RISK"
+    MISSED = "MISSED"
+
+
 class MessageRole(StrEnum):
     USER = "user"
     ASSISTANT = "assistant"

@@ -12,7 +12,7 @@ from app.models.entities import (
     RescueOption,
     User,
 )
-from app.models.enums import DataSource, FlightStatus, MessageRole
+from app.models.enums import DataSource, FlightStatus, MessageRole, RiskLevel
 
 __all__ = [
     "Alert",
@@ -29,5 +29,6 @@ __all__ = [
     "JourneySegment",
     "MessageRole",
     "RescueOption",
+    "RiskLevel",
     "User",
 ]

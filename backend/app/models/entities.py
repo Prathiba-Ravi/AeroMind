@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -18,12 +19,13 @@ from sqlalchemy import (
     Uuid,
     event,
     func,
+    text,
 )
-from sqlalchemy.dialects.postgresql import ENUM
+from sqlalchemy.dialects.postgresql import ENUM, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.models.enums import DataSource, FlightStatus, MessageRole
+from app.models.enums import DataSource, FlightStatus, MessageRole, RiskLevel
 
 
 def utc_now() -> datetime:
@@ -68,6 +70,7 @@ class Airport(IdMixin, CreatedAtMixin, Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     city: Mapped[str] = mapped_column(String(120), nullable=False)
     country_code: Mapped[str] = mapped_column(String(2), nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False)
     latitude: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
     longitude: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
     is_sample: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -323,7 +326,6 @@ class ConnectionAnalysis(IdMixin, CreatedAtMixin, Base):
             name="uq_connection_analyses_segment_pair",
         ),
         CheckConstraint("minimum_minutes >= 0", name="ck_connection_minimum_nonnegative"),
-        CheckConstraint("risk_score >= 0 AND risk_score <= 1", name="ck_connection_risk_score"),
         Index("ix_connection_analyses_journey_id", "journey_id"),
     )
 
@@ -338,7 +340,14 @@ class ConnectionAnalysis(IdMixin, CreatedAtMixin, Base):
     )
     minimum_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     available_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
-    risk_score: Mapped[Decimal] = mapped_column(Numeric(4, 3), nullable=False)
+    risk_level: Mapped[RiskLevel] = mapped_column(
+        ENUM(
+            RiskLevel,
+            name="connection_risk_level",
+            values_callable=lambda enum: [e.value for e in enum],
+        ),
+        nullable=False,
+    )
     assessment: Mapped[str] = mapped_column(Text, nullable=False)
 
     journey: Mapped[Journey] = relationship(back_populates="connection_analyses")
@@ -358,10 +367,7 @@ class ConnectionAnalysis(IdMixin, CreatedAtMixin, Base):
 
 class RescueOption(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "rescue_options"
-    __table_args__ = (
-        CheckConstraint("estimated_cost >= 0", name="ck_rescue_options_cost_nonnegative"),
-        Index("ix_rescue_options_analysis_id", "connection_analysis_id"),
-    )
+    __table_args__ = (Index("ix_rescue_options_analysis_id", "connection_analysis_id"),)
 
     connection_analysis_id: Mapped[UUID] = mapped_column(
         ForeignKey("connection_analyses.id", ondelete="CASCADE"), nullable=False
@@ -371,7 +377,6 @@ class RescueOption(IdMixin, CreatedAtMixin, Base):
     )
     option_type: Mapped[str] = mapped_column(String(64), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
-    estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     connection_analysis: Mapped[ConnectionAnalysis] = relationship(back_populates="rescue_options")
@@ -402,6 +407,12 @@ class ChatMessage(IdMixin, CreatedAtMixin, Base):
         nullable=False,
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    fact_references: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+        nullable=False,
+    )
 
     user: Mapped[User] = relationship(back_populates="chat_messages")
     journey: Mapped[Journey | None] = relationship(back_populates="chat_messages")
