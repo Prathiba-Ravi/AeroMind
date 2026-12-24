@@ -124,23 +124,25 @@ def test_flight_snapshots_are_append_only(isolated_test_database) -> None:
                 )
             )
             await session.commit()
+            flight_id = flight.id
+            snapshot_id = snapshot.id
             snapshot.status = FlightStatus.DELAYED
             with pytest.raises(ValueError, match="append-only"):
                 await session.flush()
             await session.rollback()
 
-            persisted = await session.get(FlightSnapshot, snapshot.id)
+            persisted = await session.get(FlightSnapshot, snapshot_id)
             assert persisted is not None
             assert persisted.status is FlightStatus.SCHEDULED
             await repository.append(
                 FlightSnapshot(
-                    flight_id=flight.id,
+                    flight_id=flight_id,
                     status=FlightStatus.DELAYED,
                     data_source=DataSource.MOCK,
                     content_hash="b" * 64,
                 )
             )
-            snapshots = await repository.list_for_flight(flight.id)
+            snapshots = await repository.list_for_flight(flight_id)
             assert len(snapshots) == 2
 
     isolated_test_database(exercise)
