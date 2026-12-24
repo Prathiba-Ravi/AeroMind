@@ -12,5 +12,11 @@ AeroMind follows a **modular monolith** architecture under `backend/app/`:
 
 The backend uses async SQLAlchemy with asyncpg. Set `DATABASE_URL` in the backend
 environment to configure the PostgreSQL connection; Alembic migrations use the same setting.
+
+The persistence models represent users, airports, airlines, flights, journeys, disruptions,
+alerts, connection analysis, rescue options, and chat messages. A journey contains ordered
+flight segments; each flight links to its airline and origin/destination airports and keeps
+an append-only history of snapshots. Disruption events can produce alerts, and a connection
+analysis links two journey segments to suggested rescue options.
 - `models/` — SQLAlchemy ORM models
 - `schemas/` — Pydantic v2 contracts
