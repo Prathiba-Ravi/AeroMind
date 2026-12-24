@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:5173"]
     database_url: str | None = None
+    test_database_url: str | None = None
 
 
 @lru_cache
