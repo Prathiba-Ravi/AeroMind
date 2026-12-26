@@ -42,3 +42,7 @@ validated for matching transfer airports and non-overlapping scheduled times; at
 access another user's journey return 404.
 The pure `domain/graph.py` module implements non-negative weighted shortest paths with
 handwritten Dijkstra; its tests compare distances with NetworkX, which is test-only.
+Connection risk analysis uses UTC instants and prefers estimates over schedules. Domestic and
+international minimum connection times default to 45 and 90 minutes, and the 30-minute tight
+window is configurable; these values are labelled assumptions. A connection is international
+when either flight crosses a country border.
