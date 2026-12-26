@@ -4,7 +4,7 @@ Status values: todo / done / blocked.
 
 ## Backend
 - T01 Cleanup — done
-- T02 FlightDataProvider + MockProvider — todo
+- T02 FlightDataProvider + MockProvider — done
 - T03 Authentication — todo
 - T04 Journeys CRUD — todo
 - T05 Domain graph search — todo

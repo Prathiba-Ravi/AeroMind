@@ -12,6 +12,8 @@ AeroMind follows a **modular monolith** architecture under `backend/app/`:
 
 The backend uses async SQLAlchemy with asyncpg. Set `DATABASE_URL` in the backend
 environment to configure the PostgreSQL connection; Alembic migrations use the same setting.
+PostgreSQL URLs without an async driver, including `postgresql+psycopg`, are normalized to
+`postgresql+asyncpg` because the API and migrations use async SQLAlchemy.
 
 The persistence models represent users, airports, airlines, flights, journeys, disruptions,
 alerts, connection analysis, rescue options, and chat messages. A journey contains ordered
@@ -23,5 +25,10 @@ Airport timezones use IANA names. Connection risk is categorized as `SAFE`, `TIG
 `AT_RISK`, or `MISSED`; chat fact references are stored as a JSON list. To create or refresh
 the fictional sample schedule, run `uv run python -m scripts.seed_mock_data` from `backend/`.
 The optional `--start-date YYYY-MM-DD` selects the UTC start date; it defaults to tomorrow.
+
+Flight reads go through the `FlightDataProvider` interface. The current `MockProvider` reads
+the seeded PostgreSQL records. `GET /flights` filters by optional origin, destination, and
+UTC departure date; `GET /flights/{id}` includes append-only snapshot history. Flight reads
+include their `data_source` and the newest snapshot's `fetched_at` timestamp.
 - `models/` — SQLAlchemy ORM models
 - `schemas/` — Pydantic v2 contracts

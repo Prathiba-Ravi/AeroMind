@@ -1,7 +1,9 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 
 class Settings(BaseSettings):
@@ -20,6 +22,16 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     database_url: str | None = None
     test_database_url: str | None = None
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def use_asyncpg_for_postgresql(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        url = make_url(value)
+        if url.drivername in {"postgresql", "postgresql+psycopg"}:
+            return url.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+        return value
 
 
 @lru_cache

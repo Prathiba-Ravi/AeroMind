@@ -23,6 +23,7 @@ from app.models import (
     Journey,
     JourneySegment,
 )
+from app.providers.flights import MockProvider
 from app.repositories.disruptions import DisruptionEventRepository
 from app.repositories.flights import FlightRepository, FlightSnapshotRepository
 from scripts.seed_mock_data import (
@@ -321,3 +322,27 @@ def test_default_sample_flight_date_is_tomorrow_utc() -> None:
 
     assert first.departure_at.date() == expected_date
     assert first.departure_at.tzinfo is UTC
+
+
+def test_mock_provider_reads_seeded_flight_and_snapshot_history(isolated_test_database) -> None:
+    async def exercise(factory: async_sessionmaker[AsyncSession]) -> None:
+        await seed_mock_data(factory, date(2027, 1, 1))
+        async with factory() as session:
+            provider = MockProvider(session)
+            flights = await provider.list_flights(
+                origin="jfk",
+                destination="lax",
+                flight_date=date(2027, 1, 1),
+            )
+            assert len(flights) == 1
+            assert flights[0].flight_number == "SMP1-001"
+            assert flights[0].data_source is DataSource.MOCK
+            assert flights[0].fetched_at is not None
+
+            detail = await provider.get_flight(flights[0].id)
+            assert detail is not None
+            assert len(detail.snapshots) == 1
+            assert detail.snapshots[0].data_source is DataSource.MOCK
+            assert await provider.list_flights(origin="JFK", destination="BOS") == []
+
+    isolated_test_database(exercise)
