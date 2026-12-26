@@ -55,3 +55,6 @@ connections and returns flight-data completeness and the non-bookable notice wit
 The pure `domain/detection.py` module compares consecutive snapshot states and reports status
 changes, cancellations, and configurable departure-delay or arrival-estimate shifts of at least
 15 minutes; smaller changes are ignored.
+Detected changes are persisted as uniquely keyed disruption events. New events create one
+owner-scoped alert per affected journey; `GET /alerts` and `PATCH /alerts/{id}/read` provide
+the authenticated alert inbox.

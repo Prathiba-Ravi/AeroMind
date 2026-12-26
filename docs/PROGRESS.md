@@ -12,7 +12,7 @@ Status values: todo / done / blocked.
 - T07 Connection rescue search — done
 - T08 Journey analysis and rescue endpoints — done
 - T09 Disruption detection — done
-- T10 Disruption events and alerts — todo
+- T10 Disruption events and alerts — done
 - T11 Polling and disruption simulation — todo
 - T12 LLM provider — todo
 - T13 FactsBundle and grounded answers — todo
