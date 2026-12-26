@@ -58,3 +58,9 @@ changes, cancellations, and configurable departure-delay or arrival-estimate shi
 Detected changes are persisted as uniquely keyed disruption events. New events create one
 owner-scoped alert per affected journey; `GET /alerts` and `PATCH /alerts/{id}/read` provide
 the authenticated alert inbox.
+The independent poll service checks flights in saved journeys, hashes provider snapshots, and
+only appends changed content before running detection. It runs in-process every
+`POLL_INTERVAL_SECONDS` (default 60; zero disables it) and once via
+`uv run python -m scripts.poll_flights`. Non-production environments expose the authenticated
+`POST /dev/simulate-disruption` endpoint to create a deterministic 30-minute mock delay; the
+poller records its snapshot and resulting events.

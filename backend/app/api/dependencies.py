@@ -16,8 +16,9 @@ from app.auth.providers import (
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.models import User
-from app.providers.flights import FlightDataProvider, MockProvider
+from app.providers.flights import FlightDataProvider, MockFlightDataProvider, MockProvider
 from app.services.alerts import AlertService
+from app.services.dev_simulation import DevSimulationService
 from app.services.journey_analysis import JourneyAnalysisService
 from app.services.journeys import JourneyService
 
@@ -27,6 +28,12 @@ bearer_scheme = HTTPBearer(auto_error=False)
 def get_flight_data_provider(
     session: Annotated[AsyncSession, Depends(get_db)],
 ) -> FlightDataProvider:
+    return MockProvider(session)
+
+
+def get_mock_flight_data_provider(
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> MockFlightDataProvider:
     return MockProvider(session)
 
 
@@ -47,6 +54,13 @@ def get_alert_service(
     session: Annotated[AsyncSession, Depends(get_db)],
 ) -> AlertService:
     return AlertService(session)
+
+
+def get_dev_simulation_service(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    provider: Annotated[MockFlightDataProvider, Depends(get_mock_flight_data_provider)],
+) -> DevSimulationService:
+    return DevSimulationService(session, provider)
 
 
 @lru_cache(maxsize=8)

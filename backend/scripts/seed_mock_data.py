@@ -1,6 +1,5 @@
 import argparse
 import asyncio
-import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -10,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.session import get_session_factory
+from app.domain.snapshots import snapshot_content_hash
 from app.models import (
     Airline,
     Airport,
@@ -299,17 +299,13 @@ async def _add_missing_flights(
 
 
 def _snapshot_hash(seed: FlightSeed) -> str:
-    payload = "|".join(
-        (
-            seed.flight_number,
-            seed.origin_code,
-            seed.destination_code,
-            seed.status.value,
-            seed.departure_at.isoformat(),
-            seed.arrival_at.isoformat(),
-        )
+    delay = timedelta(minutes=45) if seed.status is FlightStatus.DELAYED else timedelta()
+    return snapshot_content_hash(
+        seed.status,
+        seed.departure_at + delay if seed.status is FlightStatus.DELAYED else None,
+        seed.arrival_at + delay if seed.status is FlightStatus.DELAYED else None,
+        DataSource.MOCK,
     )
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 async def _add_missing_snapshots(

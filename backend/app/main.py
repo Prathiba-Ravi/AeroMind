@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -9,12 +10,15 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.alerts import router as alerts_router
+from app.api.dev import router as dev_router
 from app.api.flights import router as flights_router
 from app.api.journeys import router as journeys_router
 from app.auth.providers import DEV_USER_ID
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
-from app.db.session import get_engine
+from app.db.session import get_engine, get_session_factory
+from app.providers.flights import MockProvider
+from app.services.polling import FlightPollService
 
 settings = get_settings()
 configure_logging(settings.log_level)
@@ -63,8 +67,22 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
                 "AUTH_MODE=dev is active; all requests use fixed user %s",
                 DEV_USER_ID,
             )
-        yield
-        logger.info("Shutting down %s", app_settings.app_name)
+        poll_task = None
+        if app_settings.poll_interval_seconds > 0:
+            poll_task = asyncio.create_task(
+                _poll_periodically(app_settings.poll_interval_seconds),
+                name="aeromind-flight-poller",
+            )
+        try:
+            yield
+        finally:
+            if poll_task is not None:
+                poll_task.cancel()
+                try:
+                    await poll_task
+                except asyncio.CancelledError:
+                    pass
+            logger.info("Shutting down %s", app_settings.app_name)
 
     app = FastAPI(
         title="AeroMind API",
@@ -74,6 +92,8 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     app.include_router(flights_router)
     app.include_router(journeys_router)
     app.include_router(alerts_router)
+    if app_settings.environment != "production":
+        app.include_router(dev_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.cors_origins,
@@ -106,6 +126,22 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "database": "ok"}
 
     return app
+
+
+async def _poll_periodically(interval_seconds: int) -> None:
+    while True:
+        try:
+            async with get_session_factory()() as session:
+                result = await FlightPollService(session, MockProvider(session)).poll_once()
+            if result.snapshots_added:
+                logger.info(
+                    "Flight poll recorded %s snapshots and %s disruption events",
+                    result.snapshots_added,
+                    result.events_created,
+                )
+        except (RuntimeError, SQLAlchemyError):
+            logger.exception("Flight polling cycle failed")
+        await asyncio.sleep(interval_seconds)
 
 
 app = create_app()

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Protocol
 from uuid import UUID
@@ -7,11 +8,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import Airport, Flight
+from app.models.enums import DataSource, FlightStatus
 from app.schemas.flights import (
     FlightDetailRead,
     FlightSnapshotRead,
     FlightSummaryRead,
 )
+
+
+@dataclass(frozen=True)
+class ProviderFlightState:
+    status: FlightStatus
+    estimated_departure_at: datetime | None
+    estimated_arrival_at: datetime | None
+    data_source: DataSource
 
 
 class FlightDataProvider(Protocol):
@@ -24,6 +34,12 @@ class FlightDataProvider(Protocol):
     ) -> list[FlightSummaryRead]: ...
 
     async def get_flight(self, flight_id: UUID) -> FlightDetailRead | None: ...
+
+    async def get_current_state(self, flight_id: UUID) -> ProviderFlightState | None: ...
+
+
+class MockFlightDataProvider(FlightDataProvider, Protocol):
+    async def simulate_disruption(self, flight_id: UUID) -> bool | None: ...
 
 
 class MockProvider:
@@ -88,3 +104,49 @@ class MockProvider:
             **FlightSummaryRead.from_flight(flight).model_dump(),
             snapshots=[FlightSnapshotRead.model_validate(snapshot) for snapshot in snapshots],
         )
+
+    async def get_current_state(self, flight_id: UUID) -> ProviderFlightState | None:
+        flight = await self._session.scalar(
+            select(Flight)
+            .where(Flight.id == flight_id)
+            .options(selectinload(Flight.snapshots))
+        )
+        if flight is None:
+            return None
+
+        latest_snapshot = max(
+            flight.snapshots,
+            key=lambda snapshot: (snapshot.fetched_at, snapshot.id),
+            default=None,
+        )
+        if latest_snapshot is not None and latest_snapshot.status is flight.status:
+            return ProviderFlightState(
+                status=latest_snapshot.status,
+                estimated_departure_at=latest_snapshot.estimated_departure_at,
+                estimated_arrival_at=latest_snapshot.estimated_arrival_at,
+                data_source=latest_snapshot.data_source,
+            )
+
+        if flight.status is FlightStatus.DELAYED:
+            delay = timedelta(minutes=30)
+            estimated_departure_at = flight.scheduled_departure_at + delay
+            estimated_arrival_at = flight.scheduled_arrival_at + delay
+        else:
+            estimated_departure_at = None
+            estimated_arrival_at = None
+        return ProviderFlightState(
+            status=flight.status,
+            estimated_departure_at=estimated_departure_at,
+            estimated_arrival_at=estimated_arrival_at,
+            data_source=flight.data_source,
+        )
+
+    async def simulate_disruption(self, flight_id: UUID) -> bool | None:
+        flight = await self._session.get(Flight, flight_id)
+        if flight is None:
+            return None
+        if flight.data_source is not DataSource.MOCK or flight.status is not FlightStatus.SCHEDULED:
+            return False
+        flight.status = FlightStatus.DELAYED
+        await self._session.flush()
+        return True

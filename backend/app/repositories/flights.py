@@ -2,8 +2,9 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from app.models import Flight, FlightSnapshot
+from app.models import Flight, FlightSnapshot, JourneySegment
 
 
 class FlightRepository:
@@ -17,6 +18,16 @@ class FlightRepository:
 
     async def get(self, flight_id: UUID) -> Flight | None:
         return await self._session.get(Flight, flight_id)
+
+    async def list_in_journeys(self) -> list[Flight]:
+        result = await self._session.scalars(
+            select(Flight)
+            .join(JourneySegment, JourneySegment.flight_id == Flight.id)
+            .options(selectinload(Flight.snapshots))
+            .distinct()
+            .order_by(Flight.scheduled_departure_at, Flight.id)
+        )
+        return list(result.all())
 
 
 class FlightSnapshotRepository:
@@ -35,3 +46,11 @@ class FlightSnapshotRepository:
             .order_by(FlightSnapshot.fetched_at, FlightSnapshot.id)
         )
         return list(result.all())
+
+    async def latest_for_flight(self, flight_id: UUID) -> FlightSnapshot | None:
+        return await self._session.scalar(
+            select(FlightSnapshot)
+            .where(FlightSnapshot.flight_id == flight_id)
+            .order_by(FlightSnapshot.fetched_at.desc(), FlightSnapshot.id.desc())
+            .limit(1)
+        )
