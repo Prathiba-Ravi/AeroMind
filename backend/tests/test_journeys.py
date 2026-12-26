@@ -5,8 +5,19 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import Airline, Airport, DataSource, Flight, FlightStatus, User
+from app.models import (
+    Airline,
+    Airport,
+    DataSource,
+    Flight,
+    FlightStatus,
+    Journey,
+    RiskLevel,
+    User,
+)
+from app.providers.flights import MockProvider
 from app.schemas.journeys import JourneyWrite
+from app.services.journey_analysis import JourneyAnalysisService
 from app.services.journeys import JourneyService, JourneyValidationError
 from scripts.seed_mock_data import seed_mock_data
 
@@ -120,5 +131,43 @@ def test_journey_creation_rejects_disconnected_or_out_of_order_flights(
                         segments=[flight_ids["SMP1-001"], early_flight.id],
                     ),
                 )
+
+    isolated_test_database(exercise)
+
+
+def test_journey_analysis_and_rescue_use_latest_flight_estimates(
+    isolated_test_database,
+) -> None:
+    async def exercise(factory: async_sessionmaker[AsyncSession]) -> None:
+        await seed_mock_data(factory, date(2027, 1, 1))
+        async with factory() as session:
+            journey = await session.scalar(
+                select(Journey).where(
+                    Journey.name == "Sample JFK-LAX-ORD tight connection"
+                )
+            )
+            assert journey is not None
+            service = JourneyAnalysisService(session, MockProvider(session))
+
+            analysis = await service.analyze(journey.id, journey.user_id)
+            assert analysis is not None
+            assert len(analysis.connections) == 1
+            connection = analysis.connections[0]
+            assert connection.inbound_sequence == 1
+            assert connection.outbound_sequence == 2
+            assert connection.buffer_minutes == -10
+            assert connection.risk_level is RiskLevel.MISSED
+
+            rescue = await service.find_rescue(journey.id, journey.user_id)
+            assert rescue is not None
+            assert len(rescue.connections) == 1
+            assert rescue.connections[0].risk_level is RiskLevel.MISSED
+            assert rescue.connections[0].options
+            assert all(
+                option.possible_not_confirmed_bookable
+                for option in rescue.connections[0].options
+            )
+
+            assert await service.analyze(journey.id, uuid4()) is None
 
     isolated_test_database(exercise)

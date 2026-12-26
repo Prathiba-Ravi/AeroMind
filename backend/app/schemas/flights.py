@@ -15,6 +15,7 @@ class AirportSummary(BaseModel):
     iata_code: str
     name: str
     city: str
+    country_code: str
     timezone: str
     latitude: Decimal
     longitude: Decimal
@@ -46,6 +47,8 @@ class FlightSummaryRead(BaseModel):
     destination: AirportSummary
     scheduled_departure_at: AwareDatetime
     scheduled_arrival_at: AwareDatetime
+    estimated_departure_at: AwareDatetime | None = None
+    estimated_arrival_at: AwareDatetime | None = None
     status: FlightStatus
     data_source: DataSource
     fetched_at: AwareDatetime | None
@@ -65,6 +68,10 @@ class FlightSummaryRead(BaseModel):
             destination=AirportSummary.model_validate(flight.destination_airport),
             scheduled_departure_at=flight.scheduled_departure_at,
             scheduled_arrival_at=flight.scheduled_arrival_at,
+            estimated_departure_at=(
+                latest_snapshot.estimated_departure_at if latest_snapshot else None
+            ),
+            estimated_arrival_at=latest_snapshot.estimated_arrival_at if latest_snapshot else None,
             status=flight.status,
             data_source=latest_snapshot.data_source if latest_snapshot else flight.data_source,
             fetched_at=latest_snapshot.fetched_at if latest_snapshot else None,

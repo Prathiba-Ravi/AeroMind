@@ -2,7 +2,12 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_authenticator, get_current_user, get_journey_service
+from app.api.dependencies import (
+    get_authenticator,
+    get_current_user,
+    get_journey_analysis_service,
+    get_journey_service,
+)
 from app.auth.providers import AuthenticationError
 from app.main import app
 from app.models import User
@@ -24,6 +29,14 @@ class StubJourneyService:
 
     async def delete(self, _journey_id, _user_id):
         return False
+
+
+class StubJourneyAnalysisService:
+    async def analyze(self, _journey_id, _user_id):
+        return None
+
+    async def find_rescue(self, _journey_id, _user_id):
+        return None
 
 
 class RejectingAuthenticator:
@@ -56,6 +69,22 @@ def test_other_users_journey_is_hidden_with_404() -> None:
 
     assert response.status_code == 404
     assert response.status_code != 403
+
+
+def test_analysis_and_rescue_hide_other_users_journeys() -> None:
+    app.dependency_overrides[get_journey_analysis_service] = (
+        lambda: StubJourneyAnalysisService()
+    )
+    app.dependency_overrides[get_current_user] = _test_user
+    journey_id = uuid4()
+    try:
+        analysis = TestClient(app).get(f"/journeys/{journey_id}/analysis")
+        rescue = TestClient(app).get(f"/journeys/{journey_id}/rescue")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert analysis.status_code == 404
+    assert rescue.status_code == 404
 
 
 def test_invalid_journey_input_returns_422() -> None:

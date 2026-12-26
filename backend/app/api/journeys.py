@@ -3,9 +3,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
-from app.api.dependencies import get_current_user, get_journey_service
+from app.api.dependencies import (
+    get_current_user,
+    get_journey_analysis_service,
+    get_journey_service,
+)
 from app.models import User
+from app.schemas.analysis import JourneyAnalysisRead, JourneyRescueRead
 from app.schemas.journeys import JourneyRead, JourneyWrite
+from app.services.journey_analysis import JourneyAnalysisService
 from app.services.journeys import JourneyService, JourneyValidationError
 
 router = APIRouter(prefix="/journeys", tags=["journeys"])
@@ -68,3 +74,27 @@ async def delete_journey(
     if not await service.delete(journey_id, user.id):
         raise HTTPException(status_code=404, detail="Journey not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{journey_id}/analysis", response_model=JourneyAnalysisRead)
+async def analyze_journey(
+    journey_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[JourneyAnalysisService, Depends(get_journey_analysis_service)],
+) -> JourneyAnalysisRead:
+    analysis = await service.analyze(journey_id, user.id)
+    if analysis is None:
+        raise HTTPException(status_code=404, detail="Journey not found")
+    return analysis
+
+
+@router.get("/{journey_id}/rescue", response_model=JourneyRescueRead)
+async def find_journey_rescue_options(
+    journey_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[JourneyAnalysisService, Depends(get_journey_analysis_service)],
+) -> JourneyRescueRead:
+    rescue = await service.find_rescue(journey_id, user.id)
+    if rescue is None:
+        raise HTTPException(status_code=404, detail="Journey not found")
+    return rescue

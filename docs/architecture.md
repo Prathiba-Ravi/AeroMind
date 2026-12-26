@@ -49,3 +49,6 @@ when either flight crosses a country border.
 The pure `domain/rescue.py` module searches time-feasible itineraries, excludes cancelled
 flights, uses estimated times when available, and ranks options by arrival time, stops, and
 time-data completeness. Results explicitly state that they may not be bookable.
+Authenticated journey analysis reports each connection's UTC buffer, assumed MCT, and risk.
+Journey rescue searches the available flight schedule for alternatives to missed or at-risk
+connections and returns flight-data completeness and the non-bookable notice with each option.
