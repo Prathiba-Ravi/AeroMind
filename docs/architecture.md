@@ -52,3 +52,6 @@ time-data completeness. Results explicitly state that they may not be bookable.
 Authenticated journey analysis reports each connection's UTC buffer, assumed MCT, and risk.
 Journey rescue searches the available flight schedule for alternatives to missed or at-risk
 connections and returns flight-data completeness and the non-bookable notice with each option.
+The pure `domain/detection.py` module compares consecutive snapshot states and reports status
+changes, cancellations, and configurable departure-delay or arrival-estimate shifts of at least
+15 minutes; smaller changes are ignored.
