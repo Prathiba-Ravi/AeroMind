@@ -79,7 +79,7 @@ def test_analysis_and_rescue_hide_other_users_journeys() -> None:
     journey_id = uuid4()
     try:
         analysis = TestClient(app).get(f"/journeys/{journey_id}/analysis")
-        rescue = TestClient(app).get(f"/journeys/{journey_id}/rescue")
+        rescue = TestClient(app).post(f"/journeys/{journey_id}/rescue")
     finally:
         app.dependency_overrides.clear()
 

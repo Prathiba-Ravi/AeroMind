@@ -88,7 +88,7 @@ async def analyze_journey(
     return analysis
 
 
-@router.get("/{journey_id}/rescue", response_model=JourneyRescueRead)
+@router.post("/{journey_id}/rescue", response_model=JourneyRescueRead)
 async def find_journey_rescue_options(
     journey_id: UUID,
     user: Annotated[User, Depends(get_current_user)],
