@@ -37,3 +37,6 @@ include their `data_source` and the newest snapshot's `fetched_at` timestamp.
 Authentication defaults to the fixed `dev-test-user` in non-production environments. OIDC
 mode validates RS256 signatures against cached HTTPS JWKS keys and checks token expiry,
 issuer, and audience before mapping `sub` to a persisted user.
+Journey CRUD is scoped by the authenticated user ID. Segments keep request order and are
+validated for matching transfer airports and non-overlapping scheduled times; attempts to
+access another user's journey return 404.

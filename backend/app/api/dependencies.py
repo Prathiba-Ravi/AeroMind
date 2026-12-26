@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.db.session import get_db
 from app.models import User
 from app.providers.flights import FlightDataProvider, MockProvider
+from app.services.journeys import JourneyService
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -25,6 +26,12 @@ def get_flight_data_provider(
     session: Annotated[AsyncSession, Depends(get_db)],
 ) -> FlightDataProvider:
     return MockProvider(session)
+
+
+def get_journey_service(
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> JourneyService:
+    return JourneyService(session)
 
 
 @lru_cache(maxsize=8)

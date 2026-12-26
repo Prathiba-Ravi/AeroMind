@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.flights import router as flights_router
+from app.api.journeys import router as journeys_router
 from app.auth.providers import DEV_USER_ID
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
@@ -70,6 +71,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.include_router(flights_router)
+    app.include_router(journeys_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.cors_origins,

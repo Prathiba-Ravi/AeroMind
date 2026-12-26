@@ -8,8 +8,6 @@ from sqlalchemy.orm import selectinload
 
 from app.models import Airport, Flight
 from app.schemas.flights import (
-    AirlineSummary,
-    AirportSummary,
     FlightDetailRead,
     FlightSnapshotRead,
     FlightSummaryRead,
@@ -66,7 +64,7 @@ class MockProvider:
             )
 
         flights = (await self._session.scalars(statement)).all()
-        return [self._summary(flight) for flight in flights]
+        return [FlightSummaryRead.from_flight(flight) for flight in flights]
 
     async def get_flight(self, flight_id: UUID) -> FlightDetailRead | None:
         statement = (
@@ -87,26 +85,6 @@ class MockProvider:
             key=lambda snapshot: (snapshot.fetched_at, snapshot.id),
         )
         return FlightDetailRead(
-            **self._summary(flight).model_dump(),
+            **FlightSummaryRead.from_flight(flight).model_dump(),
             snapshots=[FlightSnapshotRead.model_validate(snapshot) for snapshot in snapshots],
-        )
-
-    @staticmethod
-    def _summary(flight: Flight) -> FlightSummaryRead:
-        latest_snapshot = max(
-            flight.snapshots,
-            key=lambda snapshot: (snapshot.fetched_at, snapshot.id),
-            default=None,
-        )
-        return FlightSummaryRead(
-            id=flight.id,
-            flight_number=flight.flight_number,
-            airline=AirlineSummary.model_validate(flight.airline),
-            origin=AirportSummary.model_validate(flight.origin_airport),
-            destination=AirportSummary.model_validate(flight.destination_airport),
-            scheduled_departure_at=flight.scheduled_departure_at,
-            scheduled_arrival_at=flight.scheduled_arrival_at,
-            status=flight.status,
-            data_source=latest_snapshot.data_source if latest_snapshot else flight.data_source,
-            fetched_at=latest_snapshot.fetched_at if latest_snapshot else None,
         )

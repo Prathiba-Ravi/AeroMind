@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 from decimal import Decimal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
+from app.models import Flight
 from app.models.enums import DataSource, FlightStatus
 
 
@@ -46,6 +49,26 @@ class FlightSummaryRead(BaseModel):
     status: FlightStatus
     data_source: DataSource
     fetched_at: AwareDatetime | None
+
+    @classmethod
+    def from_flight(cls, flight: Flight) -> FlightSummaryRead:
+        latest_snapshot = max(
+            flight.snapshots,
+            key=lambda snapshot: (snapshot.fetched_at, snapshot.id),
+            default=None,
+        )
+        return cls(
+            id=flight.id,
+            flight_number=flight.flight_number,
+            airline=AirlineSummary.model_validate(flight.airline),
+            origin=AirportSummary.model_validate(flight.origin_airport),
+            destination=AirportSummary.model_validate(flight.destination_airport),
+            scheduled_departure_at=flight.scheduled_departure_at,
+            scheduled_arrival_at=flight.scheduled_arrival_at,
+            status=flight.status,
+            data_source=latest_snapshot.data_source if latest_snapshot else flight.data_source,
+            fetched_at=latest_snapshot.fetched_at if latest_snapshot else None,
+        )
 
 
 class FlightDetailRead(FlightSummaryRead):
