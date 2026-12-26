@@ -3,6 +3,7 @@
 AeroMind follows a **modular monolith** architecture under `backend/app/`:
 
 - `api/` — HTTP routers, request/response validation, status codes
+- `auth/` — fixed development identity and OIDC JWT validation behind an `Authenticator` protocol
 - `services/` — Application orchestration and use-case boundaries
 - `repositories/` — Database persistence (SQLAlchemy)
 - `domain/` — Pure Python business logic (no I/O, no framework imports)
@@ -32,3 +33,7 @@ UTC departure date; `GET /flights/{id}` includes append-only snapshot history. F
 include their `data_source` and the newest snapshot's `fetched_at` timestamp.
 - `models/` — SQLAlchemy ORM models
 - `schemas/` — Pydantic v2 contracts
+
+Authentication defaults to the fixed `dev-test-user` in non-production environments. OIDC
+mode validates RS256 signatures against cached HTTPS JWKS keys and checks token expiry,
+issuer, and audience before mapping `sub` to a persisted user.

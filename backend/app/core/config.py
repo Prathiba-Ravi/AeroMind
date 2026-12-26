@@ -18,10 +18,14 @@ class Settings(BaseSettings):
     app_name: str = "aeromind-api"
     app_version: str = "0.1.0"
     environment: Literal["development", "staging", "production"] = "development"
+    auth_mode: Literal["dev", "oidc"] = "dev"
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:5173"]
     database_url: str | None = None
     test_database_url: str | None = None
+    oidc_jwks_url: str | None = None
+    oidc_issuer: str | None = None
+    oidc_audience: str | None = None
 
     @field_validator("database_url", "test_database_url")
     @classmethod

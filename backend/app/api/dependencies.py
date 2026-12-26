@@ -1,13 +1,71 @@
+from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.providers import (
+    AuthenticationError,
+    Authenticator,
+    DevAuthenticator,
+    HttpJWKSClient,
+    IdentityProviderUnavailableError,
+    OIDCAuthenticator,
+)
+from app.core.config import get_settings
 from app.db.session import get_db
+from app.models import User
 from app.providers.flights import FlightDataProvider, MockProvider
+
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_flight_data_provider(
     session: Annotated[AsyncSession, Depends(get_db)],
 ) -> FlightDataProvider:
     return MockProvider(session)
+
+
+@lru_cache(maxsize=8)
+def _get_jwks_client(jwks_url: str) -> HttpJWKSClient:
+    return HttpJWKSClient(jwks_url)
+
+
+def get_authenticator(
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> Authenticator:
+    settings = get_settings()
+    if settings.auth_mode == "dev":
+        return DevAuthenticator(session)
+    if not settings.oidc_issuer or not settings.oidc_audience or not settings.oidc_jwks_url:
+        raise RuntimeError("OIDC auth requires OIDC_ISSUER, OIDC_AUDIENCE, and OIDC_JWKS_URL")
+    return OIDCAuthenticator(
+        session,
+        issuer=settings.oidc_issuer,
+        audience=settings.oidc_audience,
+        jwks_client=_get_jwks_client(settings.oidc_jwks_url),
+    )
+
+
+async def get_current_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    authenticator: Annotated[Authenticator, Depends(get_authenticator)],
+) -> User:
+    token = credentials.credentials if credentials else None
+    try:
+        return await authenticator.authenticate(token)
+    except AuthenticationError as exc:
+        raise HTTPException(
+            status_code=401,
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    except IdentityProviderUnavailableError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Identity provider is temporarily unavailable",
+        ) from exc
