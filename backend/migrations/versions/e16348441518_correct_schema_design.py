@@ -62,7 +62,7 @@ AIRPORT_TIMEZONES = {
 
 def upgrade() -> None:
     op.add_column("airports", sa.Column("timezone", sa.String(length=64), nullable=True))
-    values = ", ".join(
+    values = " ".join(
         f"WHEN '{iata}' THEN '{timezone}'" for iata, timezone in AIRPORT_TIMEZONES.items()
     )
     op.execute(

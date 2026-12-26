@@ -3,7 +3,7 @@
 Status values: todo / done / blocked.
 
 ## Backend
-- T01 Cleanup — blocked (DATABASE_URL and TEST_DATABASE_URL are unset; four database-backed tests were skipped, so migration and seed verification remain unconfirmed)
+- T01 Cleanup — done
 - T02 FlightDataProvider + MockProvider — todo
 - T03 Authentication — todo
 - T04 Journeys CRUD — todo
