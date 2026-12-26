@@ -19,6 +19,7 @@ build/
 # Node / Frontend
 node_modules/
 frontend/dist/
+*.tsbuildinfo
 *.local
 
 # OS & Editors
