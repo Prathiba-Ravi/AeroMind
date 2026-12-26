@@ -46,3 +46,6 @@ Connection risk analysis uses UTC instants and prefers estimates over schedules.
 international minimum connection times default to 45 and 90 minutes, and the 30-minute tight
 window is configurable; these values are labelled assumptions. A connection is international
 when either flight crosses a country border.
+The pure `domain/rescue.py` module searches time-feasible itineraries, excludes cancelled
+flights, uses estimated times when available, and ranks options by arrival time, stops, and
+time-data completeness. Results explicitly state that they may not be bookable.

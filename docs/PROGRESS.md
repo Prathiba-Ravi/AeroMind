@@ -9,7 +9,7 @@ Status values: todo / done / blocked.
 - T04 Journeys CRUD — done
 - T05 Domain graph search — done
 - T06 Connection risk analysis — done
-- T07 Connection rescue search — todo
+- T07 Connection rescue search — done
 - T08 Journey analysis and rescue endpoints — todo
 - T09 Disruption detection — todo
 - T10 Disruption events and alerts — todo
