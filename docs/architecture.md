@@ -40,3 +40,5 @@ issuer, and audience before mapping `sub` to a persisted user.
 Journey CRUD is scoped by the authenticated user ID. Segments keep request order and are
 validated for matching transfer airports and non-overlapping scheduled times; attempts to
 access another user's journey return 404.
+The pure `domain/graph.py` module implements non-negative weighted shortest paths with
+handwritten Dijkstra; its tests compare distances with NetworkX, which is test-only.

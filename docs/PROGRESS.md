@@ -7,7 +7,7 @@ Status values: todo / done / blocked.
 - T02 FlightDataProvider + MockProvider — done
 - T03 Authentication — done
 - T04 Journeys CRUD — done
-- T05 Domain graph search — todo
+- T05 Domain graph search — done
 - T06 Connection risk analysis — todo
 - T07 Connection rescue search — todo
 - T08 Journey analysis and rescue endpoints — todo
