@@ -80,3 +80,6 @@ those IDs and instructs the model to state when the bundle lacks evidence.
 and assistant messages, and returns only bundle references explicitly cited by the model.
 `GET /assistant/history` returns the authenticated user's recent messages, optionally scoped
 to a journey; both routes enforce user ownership.
+`/ws/alerts` authenticates on the first WebSocket message, then sends per-user
+`alert.created` events and supports ping/pong. The in-memory connection manager is for a
+single API process; multi-process deployments need a shared pub/sub broker.

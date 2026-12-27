@@ -15,8 +15,15 @@ from scripts.seed_mock_data import seed_mock_data
 
 def test_disruption_events_are_deduplicated_and_create_owner_alerts(
     isolated_test_database,
+    monkeypatch,
 ) -> None:
     async def exercise(factory: async_sessionmaker[AsyncSession]) -> None:
+        published: list[tuple[object, dict[str, object]]] = []
+
+        async def capture_publish(user_id, message):
+            published.append((user_id, message))
+
+        monkeypatch.setattr("app.services.disruptions.alert_connections.publish", capture_publish)
         await seed_mock_data(factory, date(2027, 1, 1))
         async with factory() as session:
             flight = await session.scalar(
@@ -74,6 +81,9 @@ def test_disruption_events_are_deduplicated_and_create_owner_alerts(
                 )
                 == 0
             )
+            assert len(published) == 1
+            assert published[0][0] == journey.user_id
+            assert published[0][1]["type"] == "alert.created"
 
             event = await session.scalar(
                 select(DisruptionEvent).where(

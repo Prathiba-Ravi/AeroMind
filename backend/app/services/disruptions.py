@@ -5,7 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.detection import DetectedChange
 from app.models import Alert, DisruptionEvent, Flight, Journey
+from app.realtime import alert_connections
 from app.repositories.disruptions import DisruptionEventRepository
+from app.schemas.alerts import AlertRead
 
 
 class DisruptionEventService:
@@ -42,16 +44,26 @@ class DisruptionEventService:
         journeys_by_user: dict[UUID, Journey] = {}
         for journey in await self._repository.list_journeys_for_flight(flight.id):
             journeys_by_user.setdefault(journey.user_id, journey)
+        alerts_by_user: dict[UUID, Alert] = {}
         for journey in journeys_by_user.values():
-            self._session.add(
-                Alert(
-                    user_id=journey.user_id,
-                    journey_id=journey.id,
-                    disruption_event_id=persisted_event.id,
-                    title=f"{flight.flight_number}: flight update",
-                    message=summary,
-                )
+            alert = Alert(
+                user_id=journey.user_id,
+                journey_id=journey.id,
+                disruption_event_id=persisted_event.id,
+                title=f"{flight.flight_number}: flight update",
+                message=summary,
             )
+            self._session.add(alert)
+            alerts_by_user[journey.user_id] = alert
 
+        await self._session.flush()
         await self._session.commit()
+        for user_id, alert in alerts_by_user.items():
+            await alert_connections.publish(
+                user_id,
+                {
+                    "type": "alert.created",
+                    "alert": AlertRead.model_validate(alert).model_dump(mode="json"),
+                },
+            )
         return 1

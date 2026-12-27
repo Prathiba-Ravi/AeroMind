@@ -22,7 +22,7 @@ Status values: todo / done / blocked.
 - T12 LLM provider — done
 - T13 FactsBundle and grounded answers — done
 - T14 Assistant endpoint and history — done
-- T15 WebSockets — todo
+- T15 WebSockets — done
 - T16 Security pass — todo
 
 ## Frontend

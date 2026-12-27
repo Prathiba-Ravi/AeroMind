@@ -14,6 +14,7 @@ from app.api.assistant import router as assistant_router
 from app.api.dev import router as dev_router
 from app.api.flights import router as flights_router
 from app.api.journeys import router as journeys_router
+from app.api.websockets import router as websockets_router
 from app.auth.providers import DEV_USER_ID
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
@@ -94,6 +95,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     app.include_router(journeys_router)
     app.include_router(alerts_router)
     app.include_router(assistant_router)
+    app.include_router(websockets_router)
     if app_settings.environment != "production":
         app.include_router(dev_router)
     app.add_middleware(
