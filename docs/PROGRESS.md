@@ -39,7 +39,7 @@ Status values: todo / done / blocked.
 - T22 Assistant panel - done (journey history, suggested prompts, grounded citations, notice, and 429/503 handling)
 - T23 Dashboard - done (next journey, active disruptions, route map, and recent updates with source and freshness)
 - T24 Frontend tests, build, and lint - done (19 Vitest tests; production build and TypeScript checks pass; no standalone lint command is configured)
-- T25 Responsive and accessibility pass — todo
+- T25 Responsive and accessibility pass - done (responsive dashboard checks at 375, 768, and 1280px; compact mobile status and navigation; skip link, named landmarks, focus-visible controls)
 
 ## Final
 - T26 Docker setup — todo

@@ -38,7 +38,7 @@ export function AppShell() {
   const unreadAlerts = alertsQuery.data?.filter((alert) => !alert.read_at).length ?? 0
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-midnight text-soft flex flex-col md:flex-row">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-midnight text-soft md:flex-row">
       <a
         href="#app-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-gold focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:uppercase focus:tracking-widest focus:text-midnight"
@@ -142,14 +142,14 @@ export function AppShell() {
       </aside>
 
       {/* Mobile Top Bar (< 768px) */}
-      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-soft/10 bg-midnight/95 px-4 md:hidden">
+      <header className="sticky top-0 z-40 flex h-16 w-full max-w-full items-center justify-between gap-3 border-b border-soft/10 bg-midnight/95 px-4 md:hidden">
         <Link to="/" className="inline-flex items-center gap-2.5 text-soft">
           <Compass size={18} aria-hidden="true" className="text-gold" />
           <span className="font-display text-lg font-medium tracking-[0.14em] uppercase">
             AeroMind
           </span>
         </Link>
-        <ApiStatusChip />
+        <ApiStatusChip compact />
       </header>
 
       {/* Main Content Area */}
@@ -166,7 +166,7 @@ export function AppShell() {
           </div>
         </div>
 
-        <main id="app-main" className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
+        <main id="app-main" className="w-full min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
           <div className="mx-auto min-w-0 max-w-6xl">
             <motion.div
               key={location.pathname}
@@ -187,7 +187,7 @@ export function AppShell() {
       {/* Mobile Bottom Navigation Bar (< 768px) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-soft/12 bg-midnight/98 md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-16 w-full grid-cols-5 border-t border-soft/12 bg-midnight/98 md:hidden"
       >
         {APP_NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
           <NavLink
@@ -197,7 +197,7 @@ export function AppShell() {
             aria-label={label === 'Alerts' ? `Alerts${unreadAlerts ? `, ${unreadAlerts} unread` : ''}` : undefined}
             className={({ isActive }) =>
               [
-                'relative flex flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors',
+                'relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 font-mono text-[9px] uppercase leading-tight tracking-[0.04em] transition-colors',
                 isActive ? 'text-gold' : 'text-soft/60 hover:text-soft',
               ].join(' ')
             }
@@ -214,7 +214,7 @@ export function AppShell() {
               ) : (
                 <Icon size={17} aria-hidden="true" />
               )}
-            <span>{label}</span>
+            <span className="max-w-full text-center">{label}</span>
               {label === 'Alerts' && unreadAlerts > 0 && (
                 <span aria-hidden="true" className="absolute top-1 right-1/4 inline-flex min-w-4 items-center justify-center rounded-full border border-midnight bg-gold px-1 font-mono text-[9px] leading-4 text-midnight">
                   {unreadAlerts > 99 ? '99+' : unreadAlerts}
