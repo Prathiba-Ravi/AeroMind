@@ -151,6 +151,10 @@ def test_journey_analysis_and_rescue_use_latest_flight_estimates(
 
             analysis = await service.analyze(journey.id, journey.user_id)
             assert analysis is not None
+            assert analysis.notice == (
+                "This analysis is informational; any rescue alternatives are possible "
+                "and not confirmed bookable."
+            )
             assert len(analysis.connections) == 1
             connection = analysis.connections[0]
             assert connection.inbound_sequence == 1

@@ -18,6 +18,7 @@ class ConnectionAnalysisRead(BaseModel):
 class JourneyAnalysisRead(BaseModel):
     journey_id: UUID
     connections: list[ConnectionAnalysisRead]
+    notice: str
 
 
 class JourneyRescueOptionRead(BaseModel):

@@ -21,6 +21,11 @@ from app.schemas.analysis import (
 )
 from app.schemas.flights import FlightSummaryRead
 
+ANALYSIS_NOTICE = (
+    "This analysis is informational; any rescue alternatives are possible and not "
+    "confirmed bookable."
+)
+
 
 class JourneyAnalysisService:
     def __init__(self, session: AsyncSession, provider: FlightDataProvider) -> None:
@@ -35,7 +40,11 @@ class JourneyAnalysisService:
             _connection_read(inbound_sequence, inbound, outbound)
             for inbound_sequence, inbound, outbound in _journey_connections(journey)
         ]
-        return JourneyAnalysisRead(journey_id=journey.id, connections=connections)
+        return JourneyAnalysisRead(
+            journey_id=journey.id,
+            connections=connections,
+            notice=ANALYSIS_NOTICE,
+        )
 
     async def find_rescue(
         self,
