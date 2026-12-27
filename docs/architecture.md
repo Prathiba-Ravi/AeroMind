@@ -86,6 +86,8 @@ are rejected rather than returned as grounded answers.
 Assistant requests are limited to five per authenticated user per 60-second sliding window.
 The in-memory limiter is per API process; multi-process deployments need a shared rate-limit
 backend for a global quota.
+Assistant answers and assistant-role history items include a server-generated notice that
+travel options are informational possibilities, not confirmed bookable.
 API errors use a consistent `error` envelope containing `code`, `message`, and `details`.
 Request-validation details include error codes only, and unexpected errors never return their
 exception text.

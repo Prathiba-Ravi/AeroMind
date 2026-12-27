@@ -14,7 +14,12 @@ from app.core.config import Settings
 from app.core.rate_limit import PerUserRateLimiter
 from app.main import app
 from app.models import User
-from app.schemas.assistant import AssistantAnswerRead
+from app.models.enums import MessageRole
+from app.schemas.assistant import (
+    ASSISTANT_NOTICE,
+    AssistantAnswerRead,
+    AssistantHistoryItemRead,
+)
 
 
 async def _empty_db():
@@ -32,7 +37,21 @@ class StubAssistantService:
             answer="A grounded test answer.",
             references=[],
             created_at=datetime.now(UTC),
+            notice=ASSISTANT_NOTICE,
         )
+
+    async def history(self, _user_id, _journey_id):
+        return [
+            AssistantHistoryItemRead(
+                id=uuid4(),
+                journey_id=None,
+                role=MessageRole.ASSISTANT,
+                content="A grounded test answer.",
+                fact_references=[],
+                created_at=datetime.now(UTC),
+                notice=ASSISTANT_NOTICE,
+            )
+        ]
 
 
 def test_assistant_endpoint_returns_503_when_gemini_key_is_missing(monkeypatch) -> None:
@@ -81,8 +100,23 @@ def test_assistant_rate_limit_is_per_user(monkeypatch) -> None:
         app.dependency_overrides.clear()
 
     assert first_request.status_code == 200
+    assert first_request.json()["notice"] == ASSISTANT_NOTICE
     assert limited_request.status_code == 429
     assert limited_request.json()["error"]["code"] == "rate_limited"
     assert int(limited_request.headers["retry-after"]) > 0
     assert other_user_request.status_code == 200
     assert service.calls == 2
+
+
+def test_assistant_history_includes_server_notice() -> None:
+    user = User(id=uuid4(), external_auth_id="assistant-history-user")
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_assistant_service] = StubAssistantService
+    try:
+        response = TestClient(app).get("/assistant/history")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json()[0]["role"] == MessageRole.ASSISTANT.value
+    assert response.json()[0]["notice"] == ASSISTANT_NOTICE

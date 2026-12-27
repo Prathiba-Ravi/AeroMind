@@ -26,6 +26,7 @@ Status values: todo / done / blocked.
 - T16 Security pass — done
 - G2 API error envelopes — done
 - G2 Assistant per-user rate limit — done (5 requests per 60 seconds per process)
+- G2 Assistant bookability notices — done
 
 ## Frontend
 - T17 App shell, routing, API client, auth, and data-source indicators — todo

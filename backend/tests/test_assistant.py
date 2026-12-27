@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import ChatMessage, Journey
 from app.providers.flights import MockProvider
-from app.schemas.assistant import AssistantAsk, FactItem, FactsBundle
+from app.schemas.assistant import ASSISTANT_NOTICE, AssistantAsk, FactItem, FactsBundle
 from app.services.assistant import (
     AssistantPromptTooLarge,
     AssistantService,
@@ -64,6 +64,7 @@ def test_assistant_persists_messages_and_only_resolves_valid_citations(
 
             assert response is not None
             assert response.journey_id == journey_id
+            assert response.notice == ASSISTANT_NOTICE
             assert len(response.references) == 3
             assert all(
                 reference.reference_id in response.answer for reference in response.references
@@ -85,6 +86,8 @@ def test_assistant_persists_messages_and_only_resolves_valid_citations(
                 "What are my connection facts?",
                 response.answer,
             ]
+            assert history[0].notice is None
+            assert history[1].notice == ASSISTANT_NOTICE
 
     isolated_test_database(exercise)
 

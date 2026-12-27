@@ -5,6 +5,11 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 
 from app.models.enums import MessageRole
 
+ASSISTANT_NOTICE = (
+    "This response is informational; any travel options mentioned are possible only "
+    "and are not confirmed bookable."
+)
+
 
 class FactItem(BaseModel):
     reference_id: str
@@ -37,6 +42,7 @@ class AssistantAnswerRead(BaseModel):
     answer: str
     references: list[FactItem]
     created_at: AwareDatetime
+    notice: str
 
 
 class AssistantHistoryItemRead(BaseModel):
@@ -48,3 +54,4 @@ class AssistantHistoryItemRead(BaseModel):
     content: str
     fact_references: list[dict[str, object]]
     created_at: AwareDatetime
+    notice: str | None = None

@@ -9,6 +9,7 @@ from app.llm.grounding import GROUNDED_SYSTEM_INSTRUCTION, build_grounded_prompt
 from app.models import ChatMessage
 from app.models.enums import MessageRole
 from app.schemas.assistant import (
+    ASSISTANT_NOTICE,
     AssistantAnswerRead,
     AssistantAsk,
     AssistantHistoryItemRead,
@@ -81,6 +82,7 @@ class AssistantService:
             answer=answer,
             references=references,
             created_at=assistant_message.created_at,
+            notice=ASSISTANT_NOTICE,
         )
 
     async def history(
@@ -100,7 +102,15 @@ class AssistantService:
             )
         ).all()
         return [
-            AssistantHistoryItemRead.model_validate(message)
+            AssistantHistoryItemRead.model_validate(message).model_copy(
+                update={
+                    "notice": (
+                        ASSISTANT_NOTICE
+                        if message.role == MessageRole.ASSISTANT
+                        else None
+                    )
+                }
+            )
             for message in reversed(rows)
         ]
 
