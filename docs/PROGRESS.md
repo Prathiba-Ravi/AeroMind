@@ -27,6 +27,7 @@ Status values: todo / done / blocked.
 - G2 API error envelopes — done
 - G2 Assistant per-user rate limit — done (5 requests per 60 seconds per process)
 - G2 Assistant bookability notices — done
+- G2 Airport search endpoint (`GET /airports`) — done
 
 ## Frontend
 - T17 App shell, routing, API client, auth, and data-source indicators — todo

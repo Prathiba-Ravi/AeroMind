@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.airports import router as airports_router
 from app.api.alerts import router as alerts_router
 from app.api.assistant import router as assistant_router
 from app.api.dev import router as dev_router
@@ -93,6 +94,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     install_api_error_handlers(app)
+    app.include_router(airports_router)
     app.include_router(flights_router)
     app.include_router(journeys_router)
     app.include_router(alerts_router)

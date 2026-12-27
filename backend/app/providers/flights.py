@@ -3,13 +3,14 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import Airport, Flight
 from app.models.enums import DataSource, FlightStatus
 from app.schemas.flights import (
+    AirportSummary,
     FlightDetailRead,
     FlightSnapshotRead,
     FlightSummaryRead,
@@ -25,6 +26,13 @@ class ProviderFlightState:
 
 
 class FlightDataProvider(Protocol):
+    async def list_airports(
+        self,
+        *,
+        query: str | None = None,
+        limit: int = 15,
+    ) -> list[AirportSummary]: ...
+
     async def list_flights(
         self,
         *,
@@ -45,6 +53,32 @@ class MockFlightDataProvider(FlightDataProvider, Protocol):
 class MockProvider:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def list_airports(
+        self,
+        *,
+        query: str | None = None,
+        limit: int = 15,
+    ) -> list[AirportSummary]:
+        statement = select(Airport).order_by(Airport.iata_code)
+        cleaned = query.strip() if query else ""
+        if cleaned:
+            escaped = (
+                cleaned.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            pattern = f"%{escaped}%"
+            statement = statement.where(
+                or_(
+                    Airport.iata_code.ilike(pattern, escape="\\"),
+                    Airport.city.ilike(pattern, escape="\\"),
+                    Airport.name.ilike(pattern, escape="\\"),
+                )
+            )
+        statement = statement.limit(limit)
+        airports = (await self._session.scalars(statement)).all()
+        return [AirportSummary.model_validate(airport) for airport in airports]
 
     async def list_flights(
         self,
