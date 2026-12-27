@@ -36,7 +36,7 @@ Status values: todo / done / blocked.
 - T20 Connection Rescue UI — done (ranked options, arrival comparison, route overlay, and bookability notice)
 - T21 Alerts and WebSockets — done (read/unread inbox, live updates with REST fallback, toast, and development simulation)
 - Live flight lookup — done (authenticated AeroDataBox lookups, five-minute memory cache, isolated from simulated journey data)
-- T22 Assistant panel — todo
+- T22 Assistant panel - done (journey history, suggested prompts, grounded citations, notice, and 429/503 handling)
 - T23 Dashboard — todo
 - T24 Frontend tests, build, and lint — todo
 - T25 Responsive and accessibility pass — todo

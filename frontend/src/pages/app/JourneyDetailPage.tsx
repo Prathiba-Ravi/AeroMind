@@ -4,6 +4,7 @@ import { ArrowLeft, Pencil, RefreshCw, Search } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Link, useParams } from 'react-router-dom'
 import { RouteRibbon } from '../../components/journey/RouteRibbon.tsx'
+import { AssistantPanel } from '../../components/assistant/AssistantPanel.tsx'
 import { FlightRouteMap } from '../../components/map/FlightRouteMap.tsx'
 import { Button } from '../../components/ui/Button.tsx'
 import { DataSourceBadge } from '../../components/ui/DataSourceBadge.tsx'
@@ -17,6 +18,7 @@ import type {
   JourneyRead,
 } from '../../types/api.ts'
 import { formatMinutes, routeCodes, worstRisk } from '../../utils/journey.ts'
+import { assistantCitationTargetId } from '../../utils/assistant.ts'
 import {
   formatAirportDate,
   formatAirportTime,
@@ -41,6 +43,7 @@ export function JourneyDetailPage() {
   const { journeyId } = useParams<{ journeyId: string }>()
   const { token } = useAuth()
   const reduced = useReducedMotion()
+  const [highlightedReference, setHighlightedReference] = useState<string | null>(null)
 
   const journeyQuery = useQuery({
     queryKey: ['journey', journeyId],
@@ -87,6 +90,17 @@ export function JourneyDetailPage() {
       animatePlane: index === planeSegmentIndex,
     }))
   }, [journey, planeSegmentIndex])
+
+  const highlightCitation = (referenceId: string) => {
+    const targetId = assistantCitationTargetId(referenceId)
+    if (!targetId) return
+    const target = document.getElementById(targetId)
+    if (!target) return
+    setHighlightedReference(referenceId)
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+    target.focus({ preventScroll: true })
+    window.setTimeout(() => setHighlightedReference(null), 1800)
+  }
 
   if (journeyQuery.isLoading) {
     return (
@@ -219,13 +233,26 @@ export function JourneyDetailPage() {
                     ease: EASE,
                   }}
                 >
-                  <FlightStop flight={segment.flight} sequence={segment.sequence_number} />
+                  <FlightStop
+                    flight={segment.flight}
+                    sequence={segment.sequence_number}
+                    isHighlighted={highlightedReference === `flight:${segment.flight.id}`}
+                  />
                   {analysisQuery.isLoading && index < journey.segments.length - 1 && (
                     <div className="py-3 pl-8">
                       <Skeleton className="h-16 w-full" />
                     </div>
                   )}
-                  {connection && <Layover connection={connection} city={segment.flight.destination.city} />}
+                  {connection && (
+                    <Layover
+                      connection={connection}
+                      city={segment.flight.destination.city}
+                      isHighlighted={
+                        highlightedReference ===
+                        `connection:${connection.inbound_sequence}-${connection.outbound_sequence}`
+                      }
+                    />
+                  )}
                   {connection &&
                     (connection.risk_level === 'AT_RISK' || connection.risk_level === 'MISSED') &&
                     journey.segments[index + 1] && (
@@ -253,13 +280,20 @@ export function JourneyDetailPage() {
           )}
         </section>
 
-        <section aria-label="Journey map" className="lg:col-span-5">
-          <FlightRouteMap
-            routes={routes}
-            heightClass="h-72 sm:h-96"
-            emptyMessage="Airport coordinates are not available for this journey."
+        <aside className="min-w-0 space-y-8 lg:col-span-5">
+          <section aria-label="Journey map">
+            <FlightRouteMap
+              routes={routes}
+              heightClass="h-72 sm:h-96"
+              emptyMessage="Airport coordinates are not available for this journey."
+            />
+          </section>
+          <AssistantPanel
+            journeyId={journey.id}
+            token={token}
+            onCitation={highlightCitation}
           />
-        </section>
+        </aside>
       </div>
     </div>
   )
@@ -500,14 +534,20 @@ function travelDateLabel(journey: JourneyRead): string | null {
 function FlightStop({
   flight,
   sequence,
+  isHighlighted,
 }: {
   flight: FlightSummaryRead
   sequence: number
+  isHighlighted: boolean
 }) {
   const departure = effectiveDeparture(flight)
   const arrival = effectiveArrival(flight)
   return (
-    <div className="relative pb-2 pl-8">
+    <div
+      id={`journey-flight-${flight.id}`}
+      tabIndex={-1}
+      className={`relative rounded-[2px] pb-2 pl-8 transition-[background-color,box-shadow] duration-300 ${isHighlighted ? 'bg-gold/10 ring-1 ring-gold/60' : ''}`}
+    >
       <span
         aria-hidden="true"
         className="absolute top-1.5 left-0 h-[11px] w-[11px] rounded-full bg-gold ring-4 ring-midnight"
@@ -591,9 +631,11 @@ function TimeBlock({
 function Layover({
   connection,
   city,
+  isHighlighted,
 }: {
   connection: ConnectionAnalysisRead
   city: string
+  isHighlighted: boolean
 }) {
   const reduced = useReducedMotion()
   const short = connection.buffer_minutes < connection.minimum_connection_minutes
@@ -603,7 +645,11 @@ function Layover({
       : Math.max(0, Math.min(1, connection.buffer_minutes / connection.minimum_connection_minutes))
 
   return (
-    <div className="relative py-4 pl-8">
+    <div
+      id={`journey-connection-${connection.inbound_sequence}-${connection.outbound_sequence}`}
+      tabIndex={-1}
+      className={`relative rounded-[2px] py-4 pl-8 transition-[background-color,box-shadow] duration-300 ${isHighlighted ? 'bg-gold/10 ring-1 ring-gold/60' : ''}`}
+    >
       <span
         aria-hidden="true"
         className="absolute top-6 left-[3px] h-[7px] w-[7px] rounded-full bg-aviation ring-4 ring-midnight"
