@@ -1,44 +1,58 @@
-import { useState, type FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Plus, Route, Trash2, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { motion } from 'motion/react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
+import { RouteRibbon } from '../../components/journey/RouteRibbon.tsx'
+import { FlightRouteMap } from '../../components/map/FlightRouteMap.tsx'
 import { Button } from '../../components/ui/Button.tsx'
 import { DataSourceBadge } from '../../components/ui/DataSourceBadge.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
-import { FlightStatusBadge } from '../../components/ui/StatusBadge.tsx'
+import { FlightStatusBadge, RiskBadge } from '../../components/ui/StatusBadge.tsx'
 import {
-  ApiError,
   createJourney,
   deleteJourney,
+  getJourneyAnalysis,
   listFlights,
   listJourneys,
   updateJourney,
 } from '../../services/apiClient.ts'
-import type { JourneyRead, JourneyWrite } from '../../types/api.ts'
+import type { FlightSummaryRead, JourneyRead, JourneyWrite } from '../../types/api.ts'
+import {
+  connectionGap,
+  journeyFieldError,
+  routeCodes,
+  worstRisk,
+} from '../../utils/journey.ts'
 import { formatAirportDate, formatAirportTime } from '../../utils/time.ts'
 
-function getErrorMessage(error: unknown): string {
-  if (error instanceof ApiError || error instanceof Error) return error.message
-  return 'The request failed. Please try again.'
+const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1]
+const EMPTY_JOURNEYS: JourneyRead[] = []
+
+interface SegmentSlot {
+  key: string
+  flightId: string
 }
 
-function getJourneyRoute(journey: JourneyRead): string {
-  const first = journey.segments[0]?.flight
-  if (!first) return 'No flights'
-  return [
-    first.origin.iata_code,
-    ...journey.segments.map((segment) => segment.flight.destination.iata_code),
-  ].join(' → ')
+function newSlot(flightId = ''): SegmentSlot {
+  return { key: crypto.randomUUID(), flightId }
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  return 'The request failed. Please try again.'
 }
 
 export function JourneysPage() {
   const { token } = useAuth()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [name, setName] = useState('')
-  const [flightIds, setFlightIds] = useState<string[]>([''])
+  const [slots, setSlots] = useState<SegmentSlot[]>(() => [newSlot()])
 
   const journeysQuery = useQuery({
     queryKey: ['journeys'],
@@ -49,20 +63,32 @@ export function JourneysPage() {
     queryFn: ({ signal }) => listFlights({}, signal),
   })
 
+  const journeys = journeysQuery.data ?? EMPTY_JOURNEYS
+  const flights = flightsQuery.data ?? []
+
+  const analysisQueries = useQueries({
+    queries: journeys.map((journey) => ({
+      queryKey: ['journey-analysis', journey.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        getJourneyAnalysis(journey.id, token, signal),
+    })),
+  })
+
   const resetForm = () => {
     setEditingId(null)
     setName('')
-    setFlightIds([''])
+    setSlots([newSlot()])
   }
 
   const saveJourney = useMutation({
     mutationFn: ({ id, payload }: { id: string | null; payload: JourneyWrite }) =>
-      id
-        ? updateJourney(id, payload, token)
-        : createJourney(payload, token),
-    onSuccess: () => {
+      id ? updateJourney(id, payload, token) : createJourney(payload, token),
+    onSuccess: (journey, variables) => {
       resetForm()
       void queryClient.invalidateQueries({ queryKey: ['journeys'] })
+      void queryClient.invalidateQueries({ queryKey: ['journey', journey.id] })
+      void queryClient.invalidateQueries({ queryKey: ['journey-analysis', journey.id] })
+      if (!variables.id) navigate(`/app/journeys/${journey.id}`)
     },
   })
 
@@ -75,8 +101,57 @@ export function JourneysPage() {
     },
   })
 
-  const flights = flightsQuery.data ?? []
-  const journeys = journeysQuery.data ?? []
+  const startEditing = (journey: JourneyRead) => {
+    setEditingId(journey.id)
+    setName(journey.name)
+    setSlots(
+      journey.segments.map((segment) => newSlot(segment.flight.id)),
+    )
+    setConfirmDeleteId(null)
+    saveJourney.reset()
+    window.setTimeout(() => document.getElementById('journey-name')?.focus(), 0)
+  }
+
+  useEffect(() => {
+    const editId = searchParams.get('edit')
+    if (!editId || !journeysQuery.data) return
+    const journey = journeysQuery.data.find((item) => item.id === editId)
+    setSearchParams({}, { replace: true })
+    if (journey) startEditing(journey)
+  }, [searchParams, journeysQuery.data, setSearchParams])
+
+  const fieldError = saveJourney.isError ? journeyFieldError(saveJourney.error) : null
+
+  const selectedFlights = useMemo(
+    () =>
+      slots
+        .map((slot) => flights.find((flight) => flight.id === slot.flightId))
+        .filter((flight): flight is FlightSummaryRead => Boolean(flight)),
+    [flights, slots],
+  )
+
+  const ribbonStops = useMemo(() => {
+    if (selectedFlights.length === 0) return []
+    const first = selectedFlights[0]
+    return [
+      { code: first.origin.iata_code, city: first.origin.city },
+      ...selectedFlights.map((flight) => ({
+        code: flight.destination.iata_code,
+        city: flight.destination.city,
+      })),
+    ]
+  }, [selectedFlights])
+
+  const previewRoutes = useMemo(
+    () =>
+      selectedFlights.map((flight, index) => ({
+        id: `${flight.id}-${index}`,
+        origin: flight.origin,
+        destination: flight.destination,
+        animatePlane: index === selectedFlights.length - 1,
+      })),
+    [selectedFlights],
+  )
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -84,29 +159,22 @@ export function JourneysPage() {
       id: editingId,
       payload: {
         name: name.trim(),
-        segments: flightIds,
+        segments: slots.map((slot) => slot.flightId),
       },
     })
   }
 
-  const startEditing = (journey: JourneyRead) => {
-    setEditingId(journey.id)
-    setName(journey.name)
-    setFlightIds(journey.segments.map((segment) => segment.flight.id))
-    setConfirmDeleteId(null)
-    saveJourney.reset()
-  }
-
   const moveSegment = (index: number, offset: -1 | 1) => {
-    setFlightIds((current) => {
+    setSlots((current) => {
       const nextIndex = index + offset
       if (nextIndex < 0 || nextIndex >= current.length) return current
       const reordered = [...current]
-      const currentFlight = reordered[index]
+      const currentSlot = reordered[index]
       reordered[index] = reordered[nextIndex]
-      reordered[nextIndex] = currentFlight
+      reordered[nextIndex] = currentSlot
       return reordered
     })
+    saveJourney.reset()
   }
 
   return (
@@ -118,12 +186,13 @@ export function JourneysPage() {
           Journeys
         </h1>
         <p className="mt-2 max-w-2xl font-sans text-sm leading-relaxed text-soft/70">
-          Organize flights into ordered journeys. Each leg must connect at the
-          previous flight&apos;s arrival airport and depart after it arrives.
+          Line up real scheduled flights. The route draws as you add them, and
+          each saved journey shows how much time you would have between planes.
         </p>
       </header>
 
       <section
+        id="journey-form"
         aria-labelledby="journey-form-title"
         className="rounded-[2px] border border-soft/12 bg-[#081928] p-5 sm:p-7"
       >
@@ -170,106 +239,139 @@ export function JourneysPage() {
                 required
                 maxLength={160}
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                aria-invalid={Boolean(fieldError?.name)}
+                aria-describedby={fieldError?.name ? 'journey-name-error' : undefined}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  saveJourney.reset()
+                }}
                 placeholder="e.g. Summer trip"
                 className="w-full rounded-[2px] border border-soft/20 bg-midnight/90 px-3 py-2.5 font-sans text-sm text-soft placeholder:text-soft/35 focus:border-gold focus:outline-none sm:max-w-lg"
               />
+              {fieldError?.name && (
+                <p id="journey-name-error" role="alert" className="mt-2 font-sans text-sm text-red-200">
+                  {fieldError.name}
+                </p>
+              )}
             </div>
 
             <fieldset className="space-y-3">
               <legend className="eyebrow mb-3">Flight order</legend>
-              {flightIds.map((flightId, index) => {
+              {slots.map((slot, index) => {
                 const availableFlights = flights.filter(
                   (flight) =>
-                    !flightIds.some(
-                      (selectedId, selectedIndex) =>
-                        selectedId === flight.id && selectedIndex !== index,
+                    !slots.some(
+                      (selected, selectedIndex) =>
+                        selected.flightId === flight.id && selectedIndex !== index,
                     ),
                 )
+                const previous = index > 0 ? selectedFlightsForSlot(slots, flights, index - 1) : undefined
+                const current = flights.find((flight) => flight.id === slot.flightId)
+                const gap = previous && current ? connectionGap(previous, current) : null
 
                 return (
-                  <div
-                    key={`segment-${index}`}
-                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2"
+                  <motion.div
+                    key={slot.key}
+                    layout
+                    className="space-y-1"
+                    transition={{ duration: 0.25, ease: EASE }}
                   >
-                    <span
-                      aria-hidden="true"
-                      className="font-mono text-xs text-gold"
-                    >
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <label className="sr-only" htmlFor={`journey-flight-${index}`}>
-                      Flight for segment {index + 1}
-                    </label>
-                    <select
-                      id={`journey-flight-${index}`}
-                      required
-                      value={flightId}
-                      onChange={(event) => {
-                        const value = event.target.value
-                        setFlightIds((current) =>
-                          current.map((id, currentIndex) =>
-                            currentIndex === index ? value : id,
-                          ),
-                        )
-                      }}
-                      disabled={flightsQuery.isLoading || flights.length === 0}
-                      className="min-w-0 rounded-[2px] border border-soft/20 bg-midnight px-3 py-2.5 font-sans text-xs text-soft focus:border-gold focus:outline-none"
-                    >
-                      <option value="" disabled>
-                        Choose a scheduled flight
-                      </option>
-                      {availableFlights.map((flight) => (
-                        <option key={flight.id} value={flight.id}>
-                          {flight.flight_number} · {flight.origin.iata_code} →{' '}
-                          {flight.destination.iata_code} ·{' '}
-                          {formatAirportDate(
-                            flight.scheduled_departure_at,
-                            flight.origin.timezone,
-                          )}{' '}
-                          {formatAirportTime(
-                            flight.scheduled_departure_at,
-                            flight.origin.timezone,
-                          )}{' '}
-                          · {flight.data_source}
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+                      <span aria-hidden="true" className="font-mono text-xs text-gold">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <label className="sr-only" htmlFor={`journey-flight-${index}`}>
+                        Flight for segment {index + 1}
+                      </label>
+                      <select
+                        id={`journey-flight-${index}`}
+                        required
+                        value={slot.flightId}
+                        aria-invalid={Boolean(fieldError?.segments) || Boolean(gap)}
+                        aria-describedby={
+                          [
+                            gap ? `journey-flight-${index}-hint` : '',
+                            fieldError?.segments ? 'journey-segments-error' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
+                        onChange={(event) => {
+                          const value = event.target.value
+                          setSlots((currentSlots) =>
+                            currentSlots.map((item) =>
+                              item.key === slot.key ? { ...item, flightId: value } : item,
+                            ),
+                          )
+                          saveJourney.reset()
+                        }}
+                        disabled={flightsQuery.isLoading || flights.length === 0}
+                        className="min-w-0 rounded-[2px] border border-soft/20 bg-midnight px-3 py-2.5 font-sans text-xs text-soft focus:border-gold focus:outline-none sm:col-auto"
+                      >
+                        <option value="" disabled>
+                          Choose a scheduled flight
                         </option>
-                      ))}
-                    </select>
-                    <div className="flex items-center">
-                      <button
-                        type="button"
-                        aria-label={`Move segment ${index + 1} up`}
-                        disabled={index === 0}
-                        onClick={() => moveSegment(index, -1)}
-                        className="rounded p-2 text-soft/60 hover:text-gold disabled:opacity-30"
-                      >
-                        <ArrowUp size={14} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Move segment ${index + 1} down`}
-                        disabled={index === flightIds.length - 1}
-                        onClick={() => moveSegment(index, 1)}
-                        className="rounded p-2 text-soft/60 hover:text-gold disabled:opacity-30"
-                      >
-                        <ArrowDown size={14} aria-hidden="true" />
-                      </button>
-                      {flightIds.length > 1 && (
+                        {availableFlights.map((flight) => (
+                          <option key={flight.id} value={flight.id}>
+                            {flight.flight_number} · {flight.origin.iata_code} →{' '}
+                            {flight.destination.iata_code} ·{' '}
+                            {formatAirportDate(
+                              flight.scheduled_departure_at,
+                              flight.origin.timezone,
+                            )}{' '}
+                            {formatAirportTime(
+                              flight.scheduled_departure_at,
+                              flight.origin.timezone,
+                            )}{' '}
+                            · {flight.data_source}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="col-start-2 flex items-center sm:col-start-auto">
                         <button
                           type="button"
-                          aria-label={`Remove segment ${index + 1}`}
-                          onClick={() =>
-                            setFlightIds((current) =>
-                              current.filter((_, currentIndex) => currentIndex !== index),
-                            )
-                          }
-                          className="rounded p-2 text-soft/60 hover:text-red-300"
+                          aria-label={`Move segment ${index + 1} up`}
+                          disabled={index === 0}
+                          onClick={() => moveSegment(index, -1)}
+                          className="rounded p-2 text-soft/60 hover:text-gold disabled:opacity-30"
                         >
-                          <Trash2 size={14} aria-hidden="true" />
+                          <ArrowUp size={14} aria-hidden="true" />
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          aria-label={`Move segment ${index + 1} down`}
+                          disabled={index === slots.length - 1}
+                          onClick={() => moveSegment(index, 1)}
+                          className="rounded p-2 text-soft/60 hover:text-gold disabled:opacity-30"
+                        >
+                          <ArrowDown size={14} aria-hidden="true" />
+                        </button>
+                        {slots.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={`Remove segment ${index + 1}`}
+                            onClick={() => {
+                              setSlots((currentSlots) =>
+                                currentSlots.filter((item) => item.key !== slot.key),
+                              )
+                              saveJourney.reset()
+                            }}
+                            className="rounded p-2 text-soft/60 hover:text-red-300"
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                    {gap && (
+                      <p
+                        id={`journey-flight-${index}-hint`}
+                        className="font-sans text-xs text-[#f2b84b] sm:pl-7"
+                      >
+                        {gap}
+                      </p>
+                    )}
+                  </motion.div>
                 )
               })}
               {flightsQuery.isLoading && <Skeleton className="h-10 w-full" />}
@@ -278,24 +380,45 @@ export function JourneysPage() {
                   No flights are available to add yet.
                 </p>
               )}
+              {fieldError?.segments && (
+                <p id="journey-segments-error" role="alert" className="font-sans text-sm text-red-200">
+                  {fieldError.segments}
+                </p>
+              )}
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => setFlightIds((current) => [...current, ''])}
-                disabled={flightIds.length >= flights.length}
+                onClick={() => setSlots((current) => [...current, newSlot()])}
+                disabled={slots.length >= flights.length}
               >
                 <Plus size={13} aria-hidden="true" />
                 Add flight
               </Button>
             </fieldset>
 
-            {saveJourney.isError && (
+            <div className="space-y-3 border-t border-soft/10 pt-4">
+              <p className="eyebrow">Live route</p>
+              <p aria-live="polite" className="font-mono text-sm tracking-[0.12em] text-soft">
+                {selectedFlights.length > 0 ? routeCodes(selectedFlights.map((flight) => ({ flight }))) : 'Route appears as you add flights.'}
+              </p>
+              <RouteRibbon
+                key={selectedFlights.map((flight) => flight.id).join('-') || 'empty'}
+                stops={ribbonStops}
+              />
+              <FlightRouteMap
+                routes={previewRoutes}
+                heightClass="h-56 sm:h-64"
+                emptyMessage="The map fills in when a chosen flight has airport coordinates."
+              />
+            </div>
+
+            {fieldError?.form && (
               <p role="alert" className="font-sans text-sm text-red-200">
-                {getErrorMessage(saveJourney.error)}
+                {fieldError.form}
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-3 border-t border-soft/10 pt-4">
+            <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
                 size="sm"
@@ -372,123 +495,144 @@ export function JourneysPage() {
             </p>
           </div>
         )}
-        {journeys.map((journey) => (
-          <article
-            key={journey.id}
-            className="rounded-[2px] border border-soft/12 bg-[#081928] p-5 sm:p-6"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="eyebrow">{getJourneyRoute(journey)}</p>
-                <h3 className="mt-2 break-words font-display text-2xl font-medium text-soft">
-                  {journey.name}
-                </h3>
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.12em] text-soft/45">
-                  Saved{' '}
-                  {new Intl.DateTimeFormat(undefined, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  }).format(new Date(journey.created_at))}
+        {journeys.map((journey, index) => {
+          const first = journey.segments[0]?.flight
+          const analysis = analysisQueries[index]
+          const risk = analysis?.data
+            ? worstRisk(analysis.data.connections.map((connection) => connection.risk_level))
+            : null
+          return (
+            <motion.article
+              key={journey.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: Math.min(index * 0.06, 0.3), ease: EASE }}
+              className="rounded-[2px] border border-soft/12 bg-[#081928] p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="eyebrow">{routeCodes(journey.segments)}</p>
+                  <h3 className="mt-2 break-words font-display text-2xl font-medium text-soft">
+                    <Link to={`/app/journeys/${journey.id}`} className="hover:text-gold">
+                      {journey.name}
+                    </Link>
+                  </h3>
+                  <p className="mt-1 font-sans text-sm text-soft/60">
+                    {first
+                      ? formatAirportDate(first.scheduled_departure_at, first.origin.timezone)
+                      : 'No date'}
+                    {first ? ` · departs ${first.origin.iata_code}` : ''}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {analysis?.isLoading && <Skeleton className="h-6 w-20" />}
+                  {analysis?.isError && (
+                    <span className="font-sans text-xs text-soft/55">Risk unavailable</span>
+                  )}
+                  {risk && <RiskBadge risk={risk} pulse />}
+                  {!analysis?.isLoading && !analysis?.isError && !risk && journey.segments.length < 2 && (
+                    <span className="font-sans text-xs text-soft/55">Direct</span>
+                  )}
+                  {confirmDeleteId === journey.id ? (
+                    <>
+                      <span className="font-sans text-xs text-soft/65">Delete this journey?</span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={removeJourney.isPending}
+                        onClick={() => removeJourney.mutate(journey.id)}
+                      >
+                        Confirm delete
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Keep
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button href={`/app/journeys/${journey.id}`} variant="secondary" size="sm">
+                        Open
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={saveJourney.isPending}
+                        onClick={() => startEditing(journey)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setConfirmDeleteId(journey.id)
+                          removeJourney.reset()
+                        }}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                        Delete
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {removeJourney.isError && confirmDeleteId === journey.id && (
+                <p role="alert" className="mt-3 font-sans text-sm text-red-200">
+                  Could not delete journey: {getErrorMessage(removeJourney.error)}
                 </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {confirmDeleteId === journey.id ? (
-                  <>
-                    <span className="font-sans text-xs text-soft/65">Delete this journey?</span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={removeJourney.isPending}
-                      onClick={() => removeJourney.mutate(journey.id)}
-                    >
-                      Confirm delete
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setConfirmDeleteId(null)}
-                    >
-                      Keep
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={saveJourney.isPending}
-                      onClick={() => startEditing(journey)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setConfirmDeleteId(journey.id)
-                        removeJourney.reset()
-                      }}
-                    >
-                      <Trash2 size={13} aria-hidden="true" />
-                      Delete
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
+              )}
 
-            {removeJourney.isError && confirmDeleteId === journey.id && (
-              <p role="alert" className="mt-3 font-sans text-sm text-red-200">
-                Could not delete journey: {getErrorMessage(removeJourney.error)}
-              </p>
-            )}
-
-            <ol className="mt-5 space-y-2 border-t border-soft/10 pt-4">
-              {journey.segments.map((segment) => {
-                const flight = segment.flight
-                return (
-                  <li
-                    key={flight.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-soft/8 bg-midnight/50 px-3 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs tracking-wide text-soft">
-                        {String(segment.sequence_number).padStart(2, '0')} ·{' '}
-                        {flight.flight_number} · {flight.origin.iata_code} →{' '}
-                        {flight.destination.iata_code}
-                      </p>
-                      <p className="mt-1 font-sans text-xs text-soft/55">
-                        Departs{' '}
-                        {formatAirportDate(
-                          flight.scheduled_departure_at,
-                          flight.origin.timezone,
-                        )}{' '}
-                        {formatAirportTime(
-                          flight.scheduled_departure_at,
-                          flight.origin.timezone,
-                        )}{' '}
-                        · Arrives{' '}
-                        {formatAirportDate(
-                          flight.scheduled_arrival_at,
-                          flight.destination.timezone,
-                        )}{' '}
-                        {formatAirportTime(
-                          flight.scheduled_arrival_at,
-                          flight.destination.timezone,
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <FlightStatusBadge status={flight.status} />
-                      <DataSourceBadge source={flight.data_source} />
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          </article>
-        ))}
+              <ol className="mt-5 space-y-2 border-t border-soft/10 pt-4">
+                {journey.segments.map((segment) => {
+                  const flight = segment.flight
+                  return (
+                    <li
+                      key={flight.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-1 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs tracking-wide text-soft">
+                          {String(segment.sequence_number).padStart(2, '0')} ·{' '}
+                          {flight.flight_number} · {flight.origin.iata_code} →{' '}
+                          {flight.destination.iata_code}
+                        </p>
+                        <p className="mt-1 font-sans text-xs text-soft/55">
+                          Departs{' '}
+                          {formatAirportTime(
+                            flight.scheduled_departure_at,
+                            flight.origin.timezone,
+                          )}{' '}
+                          ({formatAirportDate(
+                            flight.scheduled_departure_at,
+                            flight.origin.timezone,
+                          )})
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <FlightStatusBadge status={flight.status} />
+                        <DataSourceBadge source={flight.data_source} />
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            </motion.article>
+          )
+        })}
       </section>
     </div>
   )
+}
+
+function selectedFlightsForSlot(
+  slots: SegmentSlot[],
+  flights: FlightSummaryRead[],
+  index: number,
+): FlightSummaryRead | undefined {
+  return flights.find((flight) => flight.id === slots[index]?.flightId)
 }

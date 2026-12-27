@@ -6,6 +6,7 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import type { FlightStatus, RiskLevel } from '../../types/api.ts'
 
 interface StatusMeta {
@@ -100,9 +101,10 @@ export function FlightStatusBadge({ status }: { status: FlightStatus }) {
   )
 }
 
-export function RiskBadge({ risk }: { risk: RiskLevel }) {
+export function RiskBadge({ risk, pulse = false }: { risk: RiskLevel; pulse?: boolean }) {
+  const reduced = useReducedMotion()
   const { label, Icon, textClass, bgClass, meterSteps, barClass } = RISK_LEVEL_MAP[risk]
-  return (
+  const badge = (
     <span
       className={`inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 font-sans text-xs font-medium ${textClass} ${bgClass}`}
     >
@@ -120,5 +122,18 @@ export function RiskBadge({ risk }: { risk: RiskLevel }) {
         ))}
       </span>
     </span>
+  )
+
+  if (!pulse || risk !== 'MISSED' || reduced) return badge
+
+  return (
+    <motion.span
+      className="inline-flex"
+      initial={{ scale: 1, opacity: 1 }}
+      animate={{ scale: [1, 1.06, 1], opacity: [1, 0.85, 1] }}
+      transition={{ duration: 0.5, ease: 'easeOut' }}
+    >
+      {badge}
+    </motion.span>
   )
 }

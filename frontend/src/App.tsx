@@ -1,11 +1,38 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell.tsx'
 import Home from './pages/Home.tsx'
-import { DashboardPage } from './pages/app/DashboardPage.tsx'
-import { FlightDetailPage } from './pages/app/FlightDetailPage.tsx'
-import { FlightsPage } from './pages/app/FlightsPage.tsx'
-import { JourneysPage } from './pages/app/JourneysPage.tsx'
-import { PlaceholderSectionPage } from './pages/app/PlaceholderSectionPage.tsx'
+
+const DashboardPage = lazy(() =>
+  import('./pages/app/DashboardPage.tsx').then((module) => ({
+    default: module.DashboardPage,
+  })),
+)
+const FlightsPage = lazy(() =>
+  import('./pages/app/FlightsPage.tsx').then((module) => ({
+    default: module.FlightsPage,
+  })),
+)
+const FlightDetailPage = lazy(() =>
+  import('./pages/app/FlightDetailPage.tsx').then((module) => ({
+    default: module.FlightDetailPage,
+  })),
+)
+const JourneysPage = lazy(() =>
+  import('./pages/app/JourneysPage.tsx').then((module) => ({
+    default: module.JourneysPage,
+  })),
+)
+const JourneyDetailPage = lazy(() =>
+  import('./pages/app/JourneyDetailPage.tsx').then((module) => ({
+    default: module.JourneyDetailPage,
+  })),
+)
+const PlaceholderSectionPage = lazy(() =>
+  import('./pages/app/PlaceholderSectionPage.tsx').then((module) => ({
+    default: module.PlaceholderSectionPage,
+  })),
+)
 
 export default function App() {
   return (
@@ -16,6 +43,7 @@ export default function App() {
         <Route path="flights" element={<FlightsPage />} />
         <Route path="flights/:flightId" element={<FlightDetailPage />} />
         <Route path="journeys" element={<JourneysPage />} />
+        <Route path="journeys/:journeyId" element={<JourneyDetailPage />} />
         <Route
           path="alerts"
           element={

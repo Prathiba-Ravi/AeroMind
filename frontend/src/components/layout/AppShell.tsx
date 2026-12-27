@@ -1,9 +1,11 @@
+import { Suspense } from 'react'
 import { Bell, Compass, LayoutDashboard, Plane, Route, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
 import { ApiStatusChip } from '../ui/ApiStatusChip.tsx'
 import { SampleDataNotice } from '../ui/DataSourceBadge.tsx'
+import { Skeleton } from '../ui/Skeleton.tsx'
 
 const APP_NAV_ITEMS = [
   { label: 'Dashboard', to: '/app', icon: LayoutDashboard, end: true },
@@ -13,6 +15,16 @@ const APP_NAV_ITEMS = [
 ] as const
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1]
+
+function RouteFallback() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading page">
+      <Skeleton className="h-4 w-32" />
+      <Skeleton className="h-10 w-64 max-w-full" />
+      <Skeleton className="h-48 w-full" />
+    </div>
+  )
+}
 
 export function AppShell() {
   const { userLabel, isDevMode } = useAuth()
@@ -133,7 +145,9 @@ export function AppShell() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
             >
-              <Outlet />
+              <Suspense fallback={<RouteFallback />}>
+                <Outlet />
+              </Suspense>
             </motion.div>
           </div>
         </main>
