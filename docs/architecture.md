@@ -73,3 +73,6 @@ return HTTP 503 when it is missing. Google's published free-tier rate limits are
 model-, and tier-dependent, so check the active AI Studio limits. Google's terms state that
 unpaid-tier prompts and responses may be used to improve products and reviewed by humans;
 do not submit sensitive, confidential, or personal information on that tier.
+`FactsBundleService` assembles provider-backed flight state, computed connection analysis,
+and journey alerts under stable reference IDs. The grounded prompt requires citations to
+those IDs and instructs the model to state when the bundle lacks evidence.

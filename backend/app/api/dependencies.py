@@ -20,6 +20,7 @@ from app.models import User
 from app.providers.flights import FlightDataProvider, MockFlightDataProvider, MockProvider
 from app.services.alerts import AlertService
 from app.services.dev_simulation import DevSimulationService
+from app.services.facts import FactsBundleService
 from app.services.journey_analysis import JourneyAnalysisService
 from app.services.journeys import JourneyService
 
@@ -69,6 +70,13 @@ def get_journey_analysis_service(
     provider: Annotated[FlightDataProvider, Depends(get_flight_data_provider)],
 ) -> JourneyAnalysisService:
     return JourneyAnalysisService(session, provider)
+
+
+def get_facts_bundle_service(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    provider: Annotated[FlightDataProvider, Depends(get_flight_data_provider)],
+) -> FactsBundleService:
+    return FactsBundleService(session, provider)
 
 
 def get_alert_service(

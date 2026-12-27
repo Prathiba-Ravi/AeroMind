@@ -20,7 +20,7 @@ Status values: todo / done / blocked.
 - G1 F4 Guarded `reset-dev-data` CLI — done (`cd backend && uv run python -m scripts.reset_dev_data`; add `--yes` to skip the database-name prompt)
 - G1 F5 Move Copilot instructions to `.github/` — done
 - T12 LLM provider — done
-- T13 FactsBundle and grounded answers — todo
+- T13 FactsBundle and grounded answers — done
 - T14 Assistant endpoint and history — todo
 - T15 WebSockets — todo
 - T16 Security pass — todo
