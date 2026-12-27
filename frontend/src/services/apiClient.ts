@@ -17,6 +17,7 @@ import type {
   JourneyRescueRaw,
   JourneyRescueRead,
   JourneyWrite,
+  LiveFlightLookupRead,
   SimulateDisruptionRead,
   SimulateDisruptionRequest,
 } from '../types/api.ts'
@@ -361,6 +362,17 @@ export async function simulateDisruption(
   token: string | null,
 ): Promise<SimulateDisruptionRead> {
   return apiRequest<SimulateDisruptionRead>('/dev/simulate-disruption', {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+}
+
+export async function lookupLiveFlights(
+  payload: { flight_number: string; date_local: string },
+  token: string | null,
+): Promise<LiveFlightLookupRead> {
+  return apiRequest<LiveFlightLookupRead>('/live/flights/lookup', {
     method: 'POST',
     token,
     body: payload,

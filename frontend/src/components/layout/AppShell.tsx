@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Bell, Compass, LayoutDashboard, Plane, Route, ShieldCheck } from 'lucide-react'
+import { Bell, Compass, LayoutDashboard, Plane, Radio, Route, ShieldCheck } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
@@ -12,6 +12,7 @@ import { useAlerts } from '../../hooks/useAlerts.ts'
 const APP_NAV_ITEMS = [
   { label: 'Dashboard', to: '/app', icon: LayoutDashboard, end: true },
   { label: 'Flights', to: '/app/flights', icon: Plane, end: false },
+  { label: 'Live lookup', to: '/app/live', icon: Radio, end: false },
   { label: 'Journeys', to: '/app/journeys', icon: Route, end: false },
   { label: 'Alerts', to: '/app/alerts', icon: Bell, end: false },
 ] as const
@@ -31,6 +32,7 @@ function RouteFallback() {
 export function AppShell() {
   const { userLabel, isDevMode, token } = useAuth()
   const location = useLocation()
+  const isLiveLookup = location.pathname === '/app/live'
   const reduced = useReducedMotion()
   const alertsQuery = useAlerts(token)
   const unreadAlerts = alertsQuery.data?.filter((alert) => !alert.read_at).length ?? 0
@@ -123,7 +125,9 @@ export function AppShell() {
 
         {/* Bottom system & sample-data rail */}
         <div className="space-y-3 border-t border-soft/10 p-4">
-          <SampleDataNotice />
+          {isLiveLookup ? (
+            <p className="border border-aviation/30 bg-ocean/45 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-soft/75">Live lookup · external data</p>
+          ) : <SampleDataNotice />}
           <div className="flex items-center justify-between gap-2">
             <ApiStatusChip />
           </div>
@@ -153,7 +157,9 @@ export function AppShell() {
         {/* Persistent Sample Data Strip */}
         <div className="border-b border-soft/10 bg-[#081928]/70 px-4 py-2.5 sm:px-6 lg:px-10">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-            <SampleDataNotice compact />
+            {isLiveLookup ? (
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-aviation">Live lookup · external data</span>
+            ) : <SampleDataNotice compact />}
             <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-soft/50">
               Connection Rescue · Public Preview
             </span>
@@ -181,7 +187,7 @@ export function AppShell() {
       {/* Mobile Bottom Navigation Bar (< 768px) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-4 border-t border-soft/12 bg-midnight/98 md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-soft/12 bg-midnight/98 md:hidden"
       >
         {APP_NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
           <NavLink

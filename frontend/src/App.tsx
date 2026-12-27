@@ -33,6 +33,11 @@ const AlertsPage = lazy(() =>
     default: module.AlertsPage,
   })),
 )
+const LiveFlightPage = lazy(() =>
+  import('./pages/app/LiveFlightPage.tsx').then((module) => ({
+    default: module.LiveFlightPage,
+  })),
+)
 
 export default function App() {
   return (
@@ -42,6 +47,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="flights" element={<FlightsPage />} />
         <Route path="flights/:flightId" element={<FlightDetailPage />} />
+        <Route path="live" element={<LiveFlightPage />} />
         <Route path="journeys" element={<JourneysPage />} />
         <Route path="journeys/:journeyId" element={<JourneyDetailPage />} />
         <Route path="alerts" element={<AlertsPage />} />

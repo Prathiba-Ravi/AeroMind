@@ -217,3 +217,25 @@ export interface SimulateDisruptionRead {
   status: FlightStatus
   message: string
 }
+
+export interface LiveFlightRead {
+  flight_number: string | null
+  airline: string | null
+  status: string | null
+  origin_code: string | null
+  origin_name: string | null
+  destination_code: string | null
+  destination_name: string | null
+  scheduled_departure: string | null
+  estimated_departure: string | null
+  actual_departure: string | null
+  scheduled_arrival: string | null
+  estimated_arrival: string | null
+  actual_arrival: string | null
+}
+
+export interface LiveFlightLookupRead {
+  flights: LiveFlightRead[]
+  data_source: 'LIVE' | 'CACHED'
+  fetched_at: string
+}

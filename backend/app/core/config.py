@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.8-flash"
     gemini_timeout_seconds: int = Field(default=20, ge=1, le=120)
+    aerodatabox_api_key: str | None = None
+    aerodatabox_timeout_seconds: int = Field(default=8, ge=1, le=30)
 
     @field_validator("database_url", "test_database_url")
     @classmethod
