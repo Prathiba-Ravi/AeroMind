@@ -35,6 +35,8 @@ Every flight record includes a data source. `MOCK` identifies simulated schedule
 
 `AUTH_MODE=dev` supplies a fixed local development identity. Startup refuses this mode when `ENVIRONMENT=production`. In `oidc` mode, the backend validates RS256 JWTs using cached HTTPS JWKS and checks expiry, issuer, and audience. The JWT subject maps to a persisted user. Journey repository and service operations scope reads and writes to that user; an attempt to inspect another user's journey returns not found.
 
+The frontend starts Auth0 Universal Login with Authorization Code plus PKCE and no browser client secret. `/signup` requests Auth0's sign-up screen; `/auth/callback` verifies the saved OAuth state, exchanges the authorization code with its one-use verifier, and stores the access token for API requests. A guest is redirected to `/login` before opening `/app`. The prototype clears the local token on sign-out but does not implement refresh-token rotation or provider logout.
+
 ## Connection analysis and rescue
 
 The graph and rescue logic are pure Python. Journey analysis derives connection buffers from estimated times when present, otherwise scheduled times, and assigns `SAFE`, `TIGHT`, `AT_RISK`, or `MISSED`. Rescue searches the available simulated schedule for time-feasible alternatives, excludes cancelled flights, and ranks by arrival, stops, and time-data completeness. Results carry the notice that alternatives are possible and are not confirmed bookable. There are no prices or seat claims.

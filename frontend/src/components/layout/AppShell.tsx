@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Bell, Compass, LayoutDashboard, Plane, Radio, Route, ShieldCheck } from 'lucide-react'
+import { Bell, Compass, LayoutDashboard, LogOut, Plane, Radio, Route, ShieldCheck } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
@@ -30,7 +30,7 @@ function RouteFallback() {
 }
 
 export function AppShell() {
-  const { userLabel, isDevMode, token } = useAuth()
+  const { userLabel, isDevMode, token, setToken } = useAuth()
   const location = useLocation()
   const isLiveLookup = location.pathname === '/app/live'
   const reduced = useReducedMotion()
@@ -138,6 +138,15 @@ export function AppShell() {
               {isDevMode ? ' · DEV' : ''}
             </span>
           </div>
+          {!isDevMode && (
+            <button
+              type="button"
+              onClick={() => setToken(null)}
+              className="inline-flex items-center gap-2 px-1 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-soft/55 hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+            >
+              <LogOut size={12} aria-hidden="true" /> Sign out
+            </button>
+          )}
         </div>
       </aside>
 
@@ -149,7 +158,19 @@ export function AppShell() {
             AeroMind
           </span>
         </Link>
-        <ApiStatusChip compact />
+        <div className="flex items-center gap-2">
+          <ApiStatusChip compact />
+          {!isDevMode && (
+            <button
+              type="button"
+              aria-label="Sign out"
+              onClick={() => setToken(null)}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-soft/15 text-soft/70 hover:border-gold hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+            >
+              <LogOut size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Main Content Area */}

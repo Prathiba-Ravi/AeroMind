@@ -21,7 +21,7 @@ function readStoredToken(): string | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const isDevMode = import.meta.env.DEV
+  const isDevMode = import.meta.env.DEV && !import.meta.env.VITE_OIDC_CLIENT_ID
   const [token, setTokenState] = useState<string | null>(() => {
     const stored = readStoredToken()
     if (stored) return stored

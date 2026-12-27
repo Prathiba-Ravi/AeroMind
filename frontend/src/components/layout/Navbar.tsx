@@ -16,7 +16,6 @@ const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1]
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [authNotice, setAuthNotice] = useState<string | null>(null)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
@@ -29,19 +28,11 @@ export function Navbar() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMobileOpen(false)
-        setAuthNotice(null)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
-
-  const handleAuthClick = (action: 'Login' | 'Sign Up') => {
-    setMobileOpen(false)
-    setAuthNotice(
-      `${action} is not connected yet — this build is a public homepage preview.`,
-    )
-  }
 
   return (
     <>
@@ -126,19 +117,19 @@ export function Navbar() {
             ))}
           </ul>
 
-          {/* Desktop auth actions (non-functional preview notice) */}
+          {/* Account actions */}
           <div className="hidden items-center gap-3 lg:flex">
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => handleAuthClick('Login')}
+              href="/login"
             >
               Login
             </Button>
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => handleAuthClick('Sign Up')}
+              href="/signup"
             >
               Sign Up
             </Button>
@@ -156,35 +147,6 @@ export function Navbar() {
             {mobileOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         </nav>
-
-        {/* Auth preview notice bar */}
-        <AnimatePresence>
-          {authNotice && (
-            <motion.div
-              role="status"
-              aria-live="polite"
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
-              className="border-t border-gold/25 bg-ocean/95"
-            >
-              <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-2.5 md:px-12 lg:px-16">
-                <p className="font-mono text-[11px] tracking-[0.08em] text-gold">
-                  {authNotice}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setAuthNotice(null)}
-                  aria-label="Dismiss notice"
-                  className="text-soft/70 transition-colors hover:text-gold"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* Mobile menu panel */}
         <AnimatePresence>
@@ -215,14 +177,14 @@ export function Navbar() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => handleAuthClick('Login')}
+                  href="/login"
                 >
                   Login
                 </Button>
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => handleAuthClick('Sign Up')}
+                  href="/signup"
                 >
                   Sign Up
                 </Button>

@@ -73,7 +73,16 @@ The assistant is optional. Set `GEMINI_API_KEY` in `backend/.env` to enable Gemi
 
 ## Authentication with OIDC
 
-For Auth0 or a compatible OIDC provider, set `AUTH_MODE=oidc`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, and `OIDC_JWKS_URL` in `backend/.env`. The issuer and JWKS URL must use HTTPS. The client must send an access token for the configured audience as `Authorization: Bearer <token>`. The API verifies the RS256 signature, expiry, issuer, and audience. Do not put provider secrets in the frontend.
+The frontend uses the Authorization Code flow with PKCE. Login and Sign Up send the browser to Auth0 Universal Login; passwords and account creation stay with Auth0. No client secret is used in the frontend.
+
+1. Create an Auth0 **Single Page Application** and an API with RS256 signing. Set the SPA's allowed callback URL to `http://localhost:5173/auth/callback` and allowed web origin to `http://localhost:5173`.
+2. Copy `frontend/.env.example` to `frontend/.env.local` and set the authorization URL, token URL, SPA client ID, and API audience. Keep the redirect URI as `http://localhost:5173/auth/callback` for local Vite.
+3. In `backend/.env`, set `AUTH_MODE=oidc`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, and `OIDC_JWKS_URL`. Use the exact issuer and audience configured in Auth0; the issuer and JWKS URL must use HTTPS.
+4. Restart the API and Vite. Login and Sign Up should redirect to Auth0. Sign Up asks Auth0 Universal Login to show its sign-up screen. After the callback, AeroMind verifies the returned state and redeems the code with the PKCE verifier. The API then validates the access token's RS256 signature, expiry, issuer, and audience.
+
+The access token is kept in browser local storage for this prototype and cleared by Sign out. Refresh-token rotation is not configured; after the access token expires, the user signs in again. Do not put an Auth0 client secret in either frontend environment file.
+
+For Compose, set the `VITE_OIDC_*` values in a root `.env` file before `docker compose up --build`; Vite configuration is compiled into the static frontend image.
 
 ## Main API routes
 
