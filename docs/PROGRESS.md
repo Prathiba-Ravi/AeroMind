@@ -34,7 +34,7 @@ Status values: todo / done / blocked.
 - T18 Flight Explorer and Flight Detail — done
 - T19 Journeys — done (list, create/edit, ordered flight selection, route preview, and journey detail with connection analysis)
 - T20 Connection Rescue UI — done (ranked options, arrival comparison, route overlay, and bookability notice)
-- T21 Alerts and WebSockets — todo
+- T21 Alerts and WebSockets — done (read/unread inbox, live updates with REST fallback, toast, and development simulation)
 - T22 Assistant panel — todo
 - T23 Dashboard — todo
 - T24 Frontend tests, build, and lint — todo

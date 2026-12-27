@@ -1,11 +1,13 @@
 import { Suspense } from 'react'
 import { Bell, Compass, LayoutDashboard, Plane, Route, ShieldCheck } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
+import { AlertRealtime } from '../alerts/AlertRealtime.tsx'
 import { ApiStatusChip } from '../ui/ApiStatusChip.tsx'
 import { SampleDataNotice } from '../ui/DataSourceBadge.tsx'
 import { Skeleton } from '../ui/Skeleton.tsx'
+import { useAlerts } from '../../hooks/useAlerts.ts'
 
 const APP_NAV_ITEMS = [
   { label: 'Dashboard', to: '/app', icon: LayoutDashboard, end: true },
@@ -27,8 +29,11 @@ function RouteFallback() {
 }
 
 export function AppShell() {
-  const { userLabel, isDevMode } = useAuth()
+  const { userLabel, isDevMode, token } = useAuth()
   const location = useLocation()
+  const reduced = useReducedMotion()
+  const alertsQuery = useAlerts(token)
+  const unreadAlerts = alertsQuery.data?.filter((alert) => !alert.read_at).length ?? 0
 
   return (
     <div className="min-h-screen overflow-x-clip bg-midnight text-soft flex flex-col md:flex-row">
@@ -72,6 +77,7 @@ export function AppShell() {
                   <NavLink
                     to={to}
                     end={end}
+                    aria-label={label === 'Alerts' ? `Alerts${unreadAlerts ? `, ${unreadAlerts} unread` : ''}` : undefined}
                     className={({ isActive }) =>
                       [
                         'group flex items-center gap-3 rounded-[2px] px-3 py-2.5 text-sm font-medium transition-[background-color,color,border-color] duration-200 border-l-2',
@@ -83,12 +89,29 @@ export function AppShell() {
                   >
                     {({ isActive }) => (
                       <>
-                        <Icon
-                          size={16}
-                          aria-hidden="true"
-                          className={isActive ? 'text-gold' : 'text-aviation group-hover:text-gold'}
-                        />
+                        {label === 'Alerts' && unreadAlerts > 0 ? (
+                          <motion.span
+                            key={unreadAlerts}
+                            initial={reduced ? false : { rotate: 0, scale: 0.85 }}
+                            animate={{ rotate: [0, -12, 12, -8, 8, 0], scale: [0.85, 1.12, 1] }}
+                            transition={{ duration: reduced ? 0 : 0.48, ease: EASE_OUT_EXPO }}
+                            className={isActive ? 'text-gold' : 'text-aviation group-hover:text-gold'}
+                          >
+                            <Icon size={16} aria-hidden="true" />
+                          </motion.span>
+                        ) : (
+                          <Icon
+                            size={16}
+                            aria-hidden="true"
+                            className={isActive ? 'text-gold' : 'text-aviation group-hover:text-gold'}
+                          />
+                        )}
                         <span>{label}</span>
+                        {label === 'Alerts' && unreadAlerts > 0 && (
+                          <span aria-hidden="true" className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full border border-gold/35 bg-gold/10 px-1.5 py-0.5 font-mono text-[10px] text-gold">
+                            {unreadAlerts > 99 ? '99+' : unreadAlerts}
+                          </span>
+                        )}
                       </>
                     )}
                   </NavLink>
@@ -153,6 +176,8 @@ export function AppShell() {
         </main>
       </div>
 
+      <AlertRealtime />
+
       {/* Mobile Bottom Navigation Bar (< 768px) */}
       <nav
         aria-label="Mobile navigation"
@@ -163,15 +188,32 @@ export function AppShell() {
             key={to}
             to={to}
             end={end}
+            aria-label={label === 'Alerts' ? `Alerts${unreadAlerts ? `, ${unreadAlerts} unread` : ''}` : undefined}
             className={({ isActive }) =>
               [
-                'flex flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors',
+                'relative flex flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors',
                 isActive ? 'text-gold' : 'text-soft/60 hover:text-soft',
               ].join(' ')
             }
           >
-            <Icon size={17} aria-hidden="true" />
+              {label === 'Alerts' && unreadAlerts > 0 ? (
+                <motion.span
+                  key={unreadAlerts}
+                  initial={reduced ? false : { rotate: 0, scale: 0.85 }}
+                  animate={{ rotate: [0, -12, 12, -8, 8, 0], scale: [0.85, 1.12, 1] }}
+                  transition={{ duration: reduced ? 0 : 0.48, ease: EASE_OUT_EXPO }}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                </motion.span>
+              ) : (
+                <Icon size={17} aria-hidden="true" />
+              )}
             <span>{label}</span>
+              {label === 'Alerts' && unreadAlerts > 0 && (
+                <span aria-hidden="true" className="absolute top-1 right-1/4 inline-flex min-w-4 items-center justify-center rounded-full border border-midnight bg-gold px-1 font-mono text-[9px] leading-4 text-midnight">
+                  {unreadAlerts > 99 ? '99+' : unreadAlerts}
+                </span>
+              )}
           </NavLink>
         ))}
       </nav>

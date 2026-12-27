@@ -28,9 +28,9 @@ const JourneyDetailPage = lazy(() =>
     default: module.JourneyDetailPage,
   })),
 )
-const PlaceholderSectionPage = lazy(() =>
-  import('./pages/app/PlaceholderSectionPage.tsx').then((module) => ({
-    default: module.PlaceholderSectionPage,
+const AlertsPage = lazy(() =>
+  import('./pages/app/AlertsPage.tsx').then((module) => ({
+    default: module.AlertsPage,
   })),
 )
 
@@ -44,16 +44,7 @@ export default function App() {
         <Route path="flights/:flightId" element={<FlightDetailPage />} />
         <Route path="journeys" element={<JourneysPage />} />
         <Route path="journeys/:journeyId" element={<JourneyDetailPage />} />
-        <Route
-          path="alerts"
-          element={
-            <PlaceholderSectionPage
-              stage="Coming in T21"
-              title="Disruption Alerts"
-              summary="Real-time alert inbox streamed over authenticated WebSockets with reconnect handling."
-            />
-          }
-        />
+        <Route path="alerts" element={<AlertsPage />} />
       </Route>
     </Routes>
   )
