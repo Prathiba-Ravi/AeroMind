@@ -132,6 +132,9 @@ def test_invalid_journey_input_returns_422() -> None:
         app.dependency_overrides.clear()
 
     assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+    assert response.json()["error"]["message"] == "Request validation failed"
+    assert response.json()["error"]["details"]
 
 
 def test_invalid_flight_sequence_returns_422() -> None:

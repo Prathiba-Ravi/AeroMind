@@ -125,4 +125,10 @@ def test_missing_flight_returns_404() -> None:
         app.dependency_overrides.clear()
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "Flight not found"
+    assert response.json() == {
+        "error": {
+            "code": "not_found",
+            "message": "Flight not found",
+            "details": None,
+        }
+    }

@@ -39,6 +39,8 @@ def test_database_health_reports_unavailable_database(monkeypatch) -> None:
     response = TestClient(app).get("/health/db")
 
     assert response.status_code == 503
-    assert response.json() == {
-        "detail": "Database unavailable; see server logs for the connection error"
+    assert response.json()["error"] == {
+        "code": "service_unavailable",
+        "message": "Database unavailable; see server logs for the connection error",
+        "details": None,
     }

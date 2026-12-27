@@ -83,6 +83,9 @@ to a journey; both routes enforce user ownership.
 Assistant requests are capped at 4,000 characters and 100 KB of serialized facts; generated
 responses are limited to 1,024 tokens and 2 MB. Responses with unknown or missing citations
 are rejected rather than returned as grounded answers.
+API errors use a consistent `error` envelope containing `code`, `message`, and `details`.
+Request-validation details include error codes only, and unexpected errors never return their
+exception text.
 `/ws/alerts` authenticates on the first WebSocket message, then sends per-user
 `alert.created` events and supports ping/pong. The in-memory connection manager is for a
 single API process; multi-process deployments need a shared pub/sub broker.

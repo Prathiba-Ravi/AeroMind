@@ -28,6 +28,8 @@ def test_assistant_endpoint_returns_503_when_gemini_key_is_missing(monkeypatch) 
         app.dependency_overrides.clear()
 
     assert response.status_code == 503
-    assert response.json()["detail"] == (
-        "AI assistant unavailable: GEMINI_API_KEY is not configured"
-    )
+    assert response.json()["error"] == {
+        "code": "service_unavailable",
+        "message": "AI assistant unavailable: GEMINI_API_KEY is not configured",
+        "details": None,
+    }
