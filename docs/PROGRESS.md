@@ -18,6 +18,7 @@ Status values: todo / done / blocked.
 - G1 F2 Scheduler-free polling dedupe test — done
 - G1 F3 Journey analysis notice — done
 - G1 F4 Guarded `reset-dev-data` CLI — done (`cd backend && uv run python -m scripts.reset_dev_data`; add `--yes` to skip the database-name prompt)
+- G1 F5 Move Copilot instructions to `.github/` — done
 - T12 LLM provider — todo
 - T13 FactsBundle and grounded answers — todo
 - T14 Assistant endpoint and history — todo
