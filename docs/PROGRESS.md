@@ -43,4 +43,4 @@ Status values: todo / done / blocked.
 
 ## Final
 - T26 Docker setup - done (Postgres, API migrations and health check, and Nginx frontend; Docker CLI unavailable here, so container build/run not verified)
-- T27 README and architecture documentation — todo
+- T27 README and architecture documentation - done (setup, data boundaries, routes, security, Docker, checks, and current architecture documented)
