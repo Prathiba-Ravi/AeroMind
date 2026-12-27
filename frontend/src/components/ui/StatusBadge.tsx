@@ -11,100 +11,114 @@ import type { FlightStatus, RiskLevel } from '../../types/api.ts'
 interface StatusMeta {
   label: string
   Icon: LucideIcon
-  borderClass: string
   textClass: string
   bgClass: string
 }
 
+interface RiskMeta extends StatusMeta {
+  meterSteps: number
+  barClass: string
+}
+
 const FLIGHT_STATUS_MAP: Record<FlightStatus, StatusMeta> = {
   on_time: {
-    label: 'On Time',
+    label: 'On time',
     Icon: CheckCircle2,
-    borderClass: 'border-status-on-time/45',
     textClass: 'text-[#34c98e]',
-    bgClass: 'bg-status-on-time/12',
+    bgClass: 'bg-status-on-time/8',
   },
   delayed: {
     label: 'Delayed',
     Icon: AlertTriangle,
-    borderClass: 'border-status-delayed/50',
     textClass: 'text-[#f2b84b]',
-    bgClass: 'bg-status-delayed/12',
+    bgClass: 'bg-status-delayed/8',
   },
   cancelled: {
     label: 'Cancelled',
     Icon: XCircle,
-    borderClass: 'border-status-cancelled/50',
     textClass: 'text-[#f06e6e]',
-    bgClass: 'bg-status-cancelled/12',
+    bgClass: 'bg-status-cancelled/8',
   },
   diverted: {
     label: 'Diverted',
     Icon: GitBranch,
-    borderClass: 'border-status-diverted/50',
     textClass: 'text-[#9d85fa]',
-    bgClass: 'bg-status-diverted/12',
+    bgClass: 'bg-status-diverted/8',
   },
   scheduled: {
     label: 'Scheduled',
     Icon: Clock,
-    borderClass: 'border-status-scheduled/45',
     textClass: 'text-[#94a3b8]',
-    bgClass: 'bg-status-scheduled/12',
+    bgClass: 'bg-status-scheduled/8',
   },
 }
 
-const RISK_LEVEL_MAP: Record<RiskLevel, StatusMeta> = {
+const RISK_LEVEL_MAP: Record<RiskLevel, RiskMeta> = {
   SAFE: {
     label: 'Safe',
     Icon: CheckCircle2,
-    borderClass: 'border-status-on-time/45',
     textClass: 'text-[#34c98e]',
-    bgClass: 'bg-status-on-time/12',
+    bgClass: 'bg-status-on-time/8',
+    meterSteps: 4,
+    barClass: 'bg-[#34c98e]',
   },
   TIGHT: {
     label: 'Tight',
     Icon: Clock,
-    borderClass: 'border-status-delayed/50',
     textClass: 'text-[#f2b84b]',
-    bgClass: 'bg-status-delayed/12',
+    bgClass: 'bg-status-delayed/8',
+    meterSteps: 3,
+    barClass: 'bg-[#f2b84b]',
   },
   AT_RISK: {
-    label: 'At Risk',
+    label: 'At risk',
     Icon: AlertTriangle,
-    borderClass: 'border-status-delayed/60',
     textClass: 'text-[#f2b84b]',
-    bgClass: 'bg-status-delayed/18',
+    bgClass: 'bg-status-delayed/10',
+    meterSteps: 2,
+    barClass: 'bg-[#f2b84b]',
   },
   MISSED: {
     label: 'Missed',
     Icon: XCircle,
-    borderClass: 'border-status-cancelled/55',
     textClass: 'text-[#f06e6e]',
-    bgClass: 'bg-status-cancelled/15',
+    bgClass: 'bg-status-cancelled/10',
+    meterSteps: 1,
+    barClass: 'bg-[#f06e6e]',
   },
 }
 
 export function FlightStatusBadge({ status }: { status: FlightStatus }) {
-  const { label, Icon, borderClass, textClass, bgClass } = FLIGHT_STATUS_MAP[status]
+  const { label, Icon, textClass, bgClass } = FLIGHT_STATUS_MAP[status]
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.12em] ${borderClass} ${textClass} ${bgClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-sans text-xs font-medium ${textClass} ${bgClass}`}
     >
-      <Icon size={12} aria-hidden="true" />
+      <Icon size={13} aria-hidden="true" />
       <span>{label}</span>
     </span>
   )
 }
 
 export function RiskBadge({ risk }: { risk: RiskLevel }) {
-  const { label, Icon, borderClass, textClass, bgClass } = RISK_LEVEL_MAP[risk]
+  const { label, Icon, textClass, bgClass, meterSteps, barClass } = RISK_LEVEL_MAP[risk]
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.12em] ${borderClass} ${textClass} ${bgClass}`}
+      className={`inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 font-sans text-xs font-medium ${textClass} ${bgClass}`}
     >
-      <Icon size={12} aria-hidden="true" />
+      <Icon size={13} aria-hidden="true" />
       <span>{label}</span>
+      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+        {[1, 2, 3, 4].map((step) => (
+          <span
+            key={step}
+            className={[
+              'h-1 w-2.5 rounded-full',
+              step <= meterSteps ? barClass : 'bg-soft/15',
+            ].join(' ')}
+          />
+        ))}
+      </span>
     </span>
   )
 }
