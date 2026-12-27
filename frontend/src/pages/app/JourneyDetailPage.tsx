@@ -131,8 +131,6 @@ export function JourneyDetailPage() {
 
   const risks = analysis?.connections.map((connection) => connection.risk_level) ?? []
   const headlineRisk = worstRisk(risks)
-  const departure = journey.segments[0]?.flight
-  const arrival = journey.segments[journey.segments.length - 1]?.flight
   const dateLabel = travelDateLabel(journey)
 
   return (
@@ -172,16 +170,6 @@ export function JourneyDetailPage() {
         className="rounded-[2px] border border-soft/12 bg-[#081928] px-4 py-5 sm:px-6"
       >
         <RouteRibbon key={journey.segments.map((segment) => segment.flight.id).join('-')} stops={ribbonStops} />
-        {departure && arrival && (
-          <p className="mt-4 font-sans text-sm text-soft/60">
-            {departure.origin.city} to {arrival.destination.city}
-            {journey.segments.length > 1
-              ? ` · ${journey.segments.length - 1} ${
-                  journey.segments.length - 1 === 1 ? 'connection' : 'connections'
-                }`
-              : ' · direct'}
-          </p>
-        )}
       </section>
 
       {analysisQuery.isError && (
@@ -205,9 +193,6 @@ export function JourneyDetailPage() {
           <h2 id="timeline-title" className="font-display text-2xl font-medium text-soft">
             Timeline
           </h2>
-          <p className="mt-1 font-sans text-sm text-soft/60">
-            Times are airport local. UTC is shown beside each one.
-          </p>
           <ol className="relative mt-6">
             {journey.segments.length > 1 && (
               <motion.span
@@ -372,7 +357,7 @@ function ConnectionRescue({
         </Button>
       </div>
       <p className="mt-3 font-sans text-xs leading-relaxed text-soft/60">
-        Possible, not confirmed bookable. Schedule data does not confirm availability.
+        Possible, not confirmed bookable.
       </p>
 
       {rescueMutation.isError && (
@@ -395,9 +380,6 @@ function ConnectionRescue({
       {rescueMutation.isSuccess && options.length === 0 && (
         <div className="mt-4 border border-soft/12 bg-[#081928]/70 p-4" role="status">
           <p className="font-display text-lg text-soft">No possible alternatives found</p>
-          <p className="mt-1 font-sans text-sm text-soft/65">
-            The available simulated schedule has no time-feasible route for this connection.
-          </p>
         </div>
       )}
 
@@ -450,7 +432,7 @@ function ConnectionRescue({
                   ))}
                 </ol>
                 <p className="mt-2 font-mono text-[10px] text-soft/50">
-                  Estimated time points: {option.data_completeness} of {option.flights.length * 2}
+                  Time estimates: {option.data_completeness}/{option.flights.length * 2}
                 </p>
               </motion.li>
             ))}

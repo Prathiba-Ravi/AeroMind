@@ -87,14 +87,12 @@ export function FlightsPage() {
       {/* Header */}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-soft/10 pb-6">
         <div>
-          <p className="eyebrow">Schedules &amp; Route Map</p>
           <div className="rule-gold mt-3" />
           <h1 className="mt-4 font-display text-3xl font-medium tracking-[0.03em] text-soft sm:text-4xl">
             Flight Explorer
           </h1>
           <p className="mt-2 max-w-xl font-sans text-sm text-soft/70">
-            Browse simulated schedules by airport and UTC date. Times display in
-            each airport&apos;s local timezone with UTC available.
+            Airport local times · UTC available.
           </p>
         </div>
 
@@ -166,9 +164,6 @@ export function FlightsPage() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-soft/10 pt-4">
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-soft/50">
-            Leave fields blank to browse all seeded mock flights
-          </span>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
               <RotateCcw size={13} aria-hidden="true" />
@@ -239,7 +234,7 @@ export function FlightsPage() {
             <div className="rounded-[2px] border border-soft/12 bg-[#081928] p-8 text-center">
               <p className="font-display text-2xl text-soft">No matching flights</p>
               <p className="mt-2 font-sans text-sm text-soft/65">
-                Try clearing the date filter or selecting another seeded airport.
+                Try another route or date.
               </p>
               <Button
                 type="button"

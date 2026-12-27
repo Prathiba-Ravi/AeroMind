@@ -84,16 +84,12 @@ export function AlertsPage() {
   return (
     <div className="space-y-8">
       <header className="border-b border-soft/10 pb-6">
-        <p className="eyebrow">Schedule signals</p>
         <div className="rule-gold mt-3" />
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-3xl font-medium tracking-[0.03em] text-soft sm:text-4xl">
               Disruption alerts
             </h1>
-            <p className="mt-2 max-w-xl font-sans text-sm leading-relaxed text-soft/70">
-              Flight changes that may affect one of your saved journeys. New alerts arrive live when connected and refresh from the inbox as a fallback.
-            </p>
           </div>
           <div className="flex items-center gap-2 border-l border-gold/45 pl-3" aria-label={`${unreadCount} unread alerts`}>
             <Bell size={16} aria-hidden="true" className="text-gold" />
@@ -110,9 +106,6 @@ export function AlertsPage() {
               <h2 id="simulate-title" className="mt-1 font-display text-xl text-soft">
                 Simulate a delay
               </h2>
-              <p className="mt-1 font-sans text-xs text-soft/60">
-                Creates a mock 30-minute delay for testing alert delivery.
-              </p>
             </div>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               <label className="sr-only" htmlFor="simulation-flight">Scheduled mock flight</label>
@@ -144,7 +137,7 @@ export function AlertsPage() {
                 }}
               >
                 {simulate.isPending && <RefreshCw size={13} aria-hidden="true" className="animate-spin" />}
-                Simulate delay
+                Simulate 30-minute delay
               </Button>
             </div>
           </div>

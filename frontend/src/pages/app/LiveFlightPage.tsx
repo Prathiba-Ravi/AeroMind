@@ -87,12 +87,8 @@ export function LiveFlightPage() {
   return (
     <div className="space-y-8">
       <header className="border-b border-soft/10 pb-6">
-        <p className="eyebrow">Live flight lookup</p>
         <div className="rule-gold mt-3" />
-        <h1 className="mt-4 font-display text-3xl font-medium tracking-[0.03em] text-soft sm:text-4xl">Flight status</h1>
-        <p className="mt-2 max-w-2xl font-sans text-sm leading-relaxed text-soft/70">
-          Look up a flight directly from AeroDataBox. Search happens only when you submit the form; one flight number may return multiple flight legs.
-        </p>
+        <h1 className="mt-4 font-display text-3xl font-medium tracking-[0.03em] text-soft sm:text-4xl">Live flight lookup</h1>
         <p className="mt-3 border-l border-gold/45 pl-3 font-sans text-xs text-soft/65">Live data may be delayed or incomplete.</p>
       </header>
 
@@ -112,14 +108,12 @@ export function LiveFlightPage() {
                 if (validation.flightNumber) setValidation((current) => ({ ...current, flightNumber: null }))
               }}
               aria-invalid={Boolean(validation.flightNumber)}
-              aria-describedby={validation.flightNumber ? 'live-flight-error' : 'live-flight-help'}
+              aria-describedby={validation.flightNumber ? 'live-flight-error' : undefined}
               className="w-full rounded-[2px] border border-soft/20 bg-midnight px-3 py-3 font-mono text-sm uppercase text-soft placeholder:text-soft/30 focus:border-gold focus:outline-none"
             />
             {validation.flightNumber ? (
               <p id="live-flight-error" role="alert" className="mt-2 font-sans text-xs text-red-200">{validation.flightNumber}</p>
-            ) : (
-              <p id="live-flight-help" className="mt-2 font-sans text-xs text-soft/50">Example: AA100 or UAL1234</p>
-            )}
+            ) : null}
           </div>
           <div>
             <label htmlFor="live-flight-date" className="eyebrow mb-2 block">Departure date · local</label>
@@ -135,20 +129,18 @@ export function LiveFlightPage() {
                   if (validation.date) setValidation((current) => ({ ...current, date: null }))
                 }}
                 aria-invalid={Boolean(validation.date)}
-                aria-describedby={validation.date ? 'live-date-error' : 'live-date-help'}
+              aria-describedby={validation.date ? 'live-date-error' : undefined}
                 className="w-full rounded-[2px] border border-soft/20 bg-midnight py-3 pl-10 pr-3 font-mono text-sm text-soft focus:border-gold focus:outline-none"
               />
             </div>
             {validation.date ? (
               <p id="live-date-error" role="alert" className="mt-2 font-sans text-xs text-red-200">{validation.date}</p>
-            ) : (
-              <p id="live-date-help" className="mt-2 font-sans text-xs text-soft/50">Date at the flight&apos;s departure airport.</p>
-            )}
+            ) : null}
           </div>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-soft/10 pt-4">
-          <span className="max-w-sm font-sans text-xs text-soft/45">A fresh lookup uses the API allowance; matching repeat searches may use the five-minute cache.</span>
+          <span className="max-w-sm font-sans text-xs text-soft/45">New searches use quota. Repeat searches may use the 5-minute cache.</span>
           <Button type="submit" disabled={lookup.isPending}>
             <Search size={14} aria-hidden="true" />
             {lookup.isPending ? 'Searching…' : 'Search flights'}
@@ -171,7 +163,6 @@ export function LiveFlightPage() {
       {lookup.isSuccess && lookup.data.flights.length === 0 && (
         <section role="status" className="border-l-2 border-aviation py-2 pl-4">
           <h2 className="font-display text-xl text-soft">No flight found</h2>
-          <p className="mt-1 font-sans text-sm text-soft/60">No matching flight was returned for {flightNumber} on this departure date.</p>
         </section>
       )}
       {lookup.isSuccess && lookup.data.flights.length > 0 && (

@@ -7,7 +7,7 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react'
-import { ArrowRight, Compass, ImagePlus } from 'lucide-react'
+import { ArrowRight, Compass } from 'lucide-react'
 import { Button } from '../ui/Button.tsx'
 
 /**
@@ -577,8 +577,7 @@ export function Hero() {
               transition={{ duration: 0.85, delay: 0.68, ease: EASE_OUT_EXPO }}
               className="mt-7 max-w-xl font-sans text-base font-light leading-relaxed tracking-[0.015em] text-soft/80 sm:text-lg"
             >
-              Discover new destinations, explore flight possibilities and find
-              smarter ways to travel.
+              Spot delays, protect connections, and compare alternatives.
             </motion.p>
 
             <motion.div
@@ -603,7 +602,7 @@ export function Hero() {
           </div>
         </motion.div>
 
-        {/* 7. Bottom rail: scroll cue + hero photo drop-in placeholder */}
+        {/* 7. Bottom rail: scroll cue */}
         <div className="relative z-20 mx-auto flex w-full max-w-7xl flex-wrap items-end justify-between gap-4 px-6 pb-8 md:px-12 lg:px-16">
           <motion.a
             href="#explore"
@@ -620,13 +619,6 @@ export function Hero() {
             Scroll to fly
           </motion.a>
 
-          <div
-            className="inline-flex items-center gap-2 rounded-[2px] border border-dashed border-gold/40 bg-midnight/75 px-3 py-1.5 font-mono text-[10px] tracking-[0.16em] text-soft/65"
-            title="Drop a hero photograph at frontend/src/assets/hero.jpg and uncomment the import in src/components/home/Hero.tsx"
-          >
-            <ImagePlus size={12} aria-hidden="true" className="text-gold" />
-            <span>HERO PHOTO PLACEHOLDER · src/assets/hero.jpg</span>
-          </div>
         </div>
       </div>
     </section>

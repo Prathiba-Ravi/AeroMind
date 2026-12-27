@@ -120,7 +120,7 @@ export function DashboardPage() {
         <div className="rule-gold mt-4" />
         <h1 className="mt-5 font-display text-4xl font-medium tracking-[0.03em] text-soft sm:text-5xl">Journey Command</h1>
         <p className="mt-3 max-w-2xl font-sans text-sm leading-relaxed text-soft/75 sm:text-base">
-          Your next departure, connection risks, and the latest changes across saved journeys.
+          Next departure, connection risks, and recent updates.
         </p>
       </header>
 
@@ -175,7 +175,6 @@ export function DashboardPage() {
           )}
           {!journeysQuery.isLoading && !journeysQuery.isError && !next && (
             <div className="mt-4">
-              <p className="font-sans text-sm text-soft/60">Save a journey to see its next departure here.</p>
               <Link to="/app/journeys" className="mt-3 inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-gold hover:text-soft">Open journeys →</Link>
             </div>
           )}
@@ -197,7 +196,6 @@ export function DashboardPage() {
             <TriangleAlert size={17} aria-hidden="true" className="text-gold" />
             <h2 id="active-disruptions-title" className="font-display text-2xl text-soft">Active disruptions</h2>
           </div>
-          <p className="mt-2 max-w-sm font-sans text-sm leading-relaxed text-soft/60">Connection risks and recent alerts that may affect saved journeys.</p>
           <Link to="/app/alerts" className="mt-4 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-aviation hover:text-gold">Alerts inbox <ArrowRight size={13} aria-hidden="true" /></Link>
         </div>
         <div>
@@ -270,9 +268,6 @@ export function DashboardPage() {
         )}
       </section>
 
-      <p className="border-l border-gold/40 pl-4 font-sans text-xs leading-relaxed text-soft/50">
-        Journey, alert, and flight records on this dashboard use simulated data. Live flight lookup is separate.
-      </p>
     </div>
   )
 }

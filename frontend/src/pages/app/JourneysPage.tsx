@@ -180,14 +180,12 @@ export function JourneysPage() {
   return (
     <div className="space-y-8">
       <header className="border-b border-soft/10 pb-6">
-        <p className="eyebrow">Multi-Leg Travel</p>
         <div className="rule-gold mt-3" />
         <h1 className="mt-4 font-display text-3xl font-medium tracking-[0.03em] text-soft sm:text-4xl">
           Journeys
         </h1>
         <p className="mt-2 max-w-2xl font-sans text-sm leading-relaxed text-soft/70">
-          Line up real scheduled flights. The route draws as you add them, and
-          each saved journey shows how much time you would have between planes.
+          Plan a multi-leg trip from scheduled flights.
         </p>
       </header>
 
@@ -198,7 +196,6 @@ export function JourneysPage() {
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="eyebrow">{editingId ? 'Update itinerary' : 'Plan a trip'}</p>
             <h2
               id="journey-form-title"
               className="mt-2 font-display text-2xl font-medium text-soft"
@@ -435,8 +432,7 @@ export function JourneysPage() {
                     : 'Create journey'}
               </Button>
               <span className="font-sans text-xs text-soft/50">
-                Only schedule continuity is checked; these flights are not a
-                confirmed bookable itinerary.
+                Schedule fit only · not confirmed bookable.
               </span>
             </div>
           </form>
@@ -446,7 +442,6 @@ export function JourneysPage() {
       <section aria-labelledby="saved-journeys-title" className="space-y-4">
         <div className="flex items-end justify-between gap-3 border-b border-soft/10 pb-3">
           <div>
-            <p className="eyebrow">Your itineraries</p>
             <h2
               id="saved-journeys-title"
               className="mt-2 font-display text-2xl font-medium text-soft"
@@ -487,7 +482,7 @@ export function JourneysPage() {
             <Route size={22} aria-hidden="true" className="mx-auto text-gold" />
             <h3 className="mt-3 font-display text-xl text-soft">No journeys saved</h3>
             <p className="mt-2 font-sans text-sm text-soft/60">
-              Add scheduled flights above, or browse the{' '}
+              Add flights above or browse the{' '}
               <Link to="/app/flights" className="text-gold underline underline-offset-4">
                 Flight Explorer
               </Link>

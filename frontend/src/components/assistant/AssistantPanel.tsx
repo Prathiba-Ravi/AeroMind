@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUp, Bot, CircleHelp, RotateCcw, UserRound } from 'lucide-react'
+import { ArrowUp, Bot, RotateCcw, UserRound } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { ApiError, askAssistant, getAssistantHistory } from '../../services/apiClient.ts'
 import type {
@@ -62,12 +62,12 @@ function fromAnswer(answer: AssistantAnswerRead): AssistantMessage {
 function assistantError(error: unknown): string {
   if (error instanceof ApiError && error.status === 429) {
     const delay = error.retryAfterSeconds
-    return delay === null
-      ? 'The assistant is at its request limit. Please wait a little and try again.'
-      : `The assistant is at its request limit. Try again in ${delay} second${delay === 1 ? '' : 's'}.`
+      return delay === null
+      ? 'Request limit reached. Try again shortly.'
+      : `Request limit reached. Retry in ${delay}s.`
   }
   if (error instanceof ApiError && error.status === 503) {
-    return 'The assistant is temporarily unavailable. Your journey and flight information are still available.'
+    return 'Assistant unavailable. Try again later.'
   }
   return error instanceof Error ? error.message : 'The request failed. Please try again.'
 }
@@ -141,9 +141,7 @@ export function AssistantPanel({
           <Bot size={17} aria-hidden="true" className="text-aviation" />
           <h2 id="journey-assistant-title" className="font-display text-xl text-soft">Ask about this trip</h2>
         </div>
-        <p className="mt-1 font-sans text-xs leading-relaxed text-soft/60">
-          Answers use the journey&apos;s simulated flight and connection facts. Live lookup results are not sent to the assistant.
-        </p>
+        <p className="mt-1 font-sans text-xs text-soft/60">Journey data only. Live lookups are excluded.</p>
       </div>
 
       <div className="max-h-[32rem] space-y-4 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite" aria-relevant="additions text">
@@ -155,14 +153,13 @@ export function AssistantPanel({
         )}
         {historyQuery.isError && (
           <div role="alert" className="border-l border-status-cancelled/70 pl-3">
-            <p className="font-sans text-xs text-red-100">Conversation history could not be loaded: {assistantError(historyQuery.error)}</p>
+            <p className="font-sans text-xs text-red-100">History unavailable: {assistantError(historyQuery.error)}</p>
             <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => void historyQuery.refetch()}>Try again</Button>
           </div>
         )}
         {!historyQuery.isLoading && !historyQuery.isError && messages.length === 0 && (
           <div className="border-l border-aviation/50 pl-3">
-            <p className="font-display text-lg text-soft">Start with a question</p>
-            <p className="mt-1 font-sans text-xs text-soft/55">The assistant will cite the journey facts it uses.</p>
+            <p className="font-display text-lg text-soft">Ask about this journey</p>
           </div>
         )}
 
@@ -201,7 +198,7 @@ export function AssistantPanel({
         ))}
         {ask.isPending && (
           <div role="status" className="mr-2 border-l border-aviation/55 px-3 py-2.5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-soft/50">AeroMind is checking the journey…</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-soft/50">Thinking…</p>
             <Skeleton className="mt-2 h-8 w-4/5" />
           </div>
         )}
@@ -220,10 +217,7 @@ export function AssistantPanel({
 
       {!historyQuery.isError && (
         <div className="border-t border-soft/10 px-4 py-4 sm:px-5">
-          <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-soft/45">
-            <CircleHelp size={11} aria-hidden="true" /> Suggested questions
-          </p>
-          <div className="mb-4 flex flex-wrap gap-1.5">
+          <div className="mb-4 mt-3 flex flex-wrap gap-1.5">
             {SUGGESTED_QUESTIONS.map((question) => (
               <button
                 key={question}
@@ -261,7 +255,7 @@ export function AssistantPanel({
                 placeholder="Ask about the connection or a flight…"
                 className="max-h-32 min-h-12 w-full resize-y rounded-[2px] border border-soft/20 bg-midnight px-3 py-2 font-sans text-xs text-soft placeholder:text-soft/35 focus:border-gold focus:outline-none disabled:opacity-60"
               />
-              <p className="mt-1 font-mono text-[9px] text-soft/35">Enter to send · Shift+Enter for a new line</p>
+              <p className="mt-1 font-mono text-[9px] text-soft/35">Enter to send · Shift+Enter for new line</p>
             </div>
             <Button type="submit" size="sm" aria-label="Send question" disabled={ask.isPending || !draft.trim()}>
               <ArrowUp size={14} aria-hidden="true" />
