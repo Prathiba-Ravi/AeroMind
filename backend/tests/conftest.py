@@ -1,4 +1,5 @@
 import asyncio
+import os
 from collections.abc import Awaitable, Callable
 
 import pytest
@@ -7,6 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.config import get_settings
 from app.db.base import Base
+
+
+def pytest_configure() -> None:
+    os.environ["POLL_INTERVAL_SECONDS"] = "0"
 
 
 @pytest.fixture
