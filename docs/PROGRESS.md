@@ -24,6 +24,8 @@ Status values: todo / done / blocked.
 - T14 Assistant endpoint and history — done
 - T15 WebSockets — done
 - T16 Security pass — done
+- G2 API error envelopes — done
+- G2 Assistant per-user rate limit — done (5 requests per 60 seconds per process)
 
 ## Frontend
 - T17 App shell, routing, API client, auth, and data-source indicators — todo

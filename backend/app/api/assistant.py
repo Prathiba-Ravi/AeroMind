@@ -8,6 +8,7 @@ from app.api.dependencies import (
     get_current_user,
     get_llm_provider,
 )
+from app.core.rate_limit import PerUserRateLimiter
 from app.llm import LLMProvider, LLMProviderError
 from app.models import User
 from app.schemas.assistant import (
@@ -19,12 +20,26 @@ from app.services.assistant import AssistantPromptTooLarge, AssistantService, Gr
 from app.services.facts import FactsDataUnavailableError
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
+_assistant_rate_limiter = PerUserRateLimiter(requests=5, window_seconds=60)
+
+
+async def enforce_assistant_rate_limit(
+    user: Annotated[User, Depends(get_current_user)],
+) -> None:
+    retry_after = _assistant_rate_limiter.check(user.id)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Assistant request limit exceeded; retry after the rate-limit window",
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 @router.post("", response_model=AssistantAnswerRead)
 async def ask_assistant(
     request: AssistantAsk,
     user: Annotated[User, Depends(get_current_user)],
+    _rate_limit: Annotated[None, Depends(enforce_assistant_rate_limit)],
     service: Annotated[AssistantService, Depends(get_assistant_service)],
     provider: Annotated[LLMProvider, Depends(get_llm_provider)],
 ) -> AssistantAnswerRead:

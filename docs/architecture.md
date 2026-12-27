@@ -83,6 +83,9 @@ to a journey; both routes enforce user ownership.
 Assistant requests are capped at 4,000 characters and 100 KB of serialized facts; generated
 responses are limited to 1,024 tokens and 2 MB. Responses with unknown or missing citations
 are rejected rather than returned as grounded answers.
+Assistant requests are limited to five per authenticated user per 60-second sliding window.
+The in-memory limiter is per API process; multi-process deployments need a shared rate-limit
+backend for a global quota.
 API errors use a consistent `error` envelope containing `code`, `message`, and `details`.
 Request-validation details include error codes only, and unexpected errors never return their
 exception text.
