@@ -13,6 +13,7 @@ import { useAlerts } from '../../hooks/useAlerts.ts'
 import { getJourneyAnalysis, listFlights, listJourneys } from '../../services/apiClient.ts'
 import type { AlertRead, JourneyAnalysisRead, JourneyRead, RiskLevel } from '../../types/api.ts'
 import { routeCodes } from '../../utils/journey.ts'
+import { freshnessLabel, selectNextJourney } from '../../utils/dashboard.ts'
 import { formatAirportDate, formatAirportTime, formatUtcTime, formatUtcTimestamp } from '../../utils/time.ts'
 
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1]
@@ -23,34 +24,6 @@ interface ActiveRisk {
   title: string
   route: string
   risk: RiskLevel
-}
-
-function upcomingDeparture(journey: JourneyRead): string | null {
-  const firstFlight = journey.segments[0]?.flight
-  if (!firstFlight) return null
-  return firstFlight.estimated_departure_at ?? firstFlight.scheduled_departure_at
-}
-
-function nextJourney(journeys: JourneyRead[]): JourneyRead | null {
-  const now = Date.now()
-  return journeys
-    .filter((journey) => {
-      const departure = upcomingDeparture(journey)
-      return departure !== null && Date.parse(departure) >= now
-    })
-    .sort((left, right) => Date.parse(upcomingDeparture(left)!) - Date.parse(upcomingDeparture(right)!))[0] ?? null
-}
-
-function freshness(fetchedAt: string | null): string {
-  if (!fetchedAt) return 'Freshness unavailable'
-  const fetched = Date.parse(fetchedAt)
-  if (!Number.isFinite(fetched)) return 'Freshness unavailable'
-  const minutes = Math.max(0, Math.floor((Date.now() - fetched) / 60_000))
-  if (minutes < 1) return 'Updated just now'
-  if (minutes < 60) return `Updated ${minutes} min ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `Updated ${hours} hr ago`
-  return `Updated ${Math.floor(hours / 24)} days ago`
 }
 
 function collectRisks(
@@ -122,7 +95,7 @@ export function DashboardPage() {
   })
 
   const journeys = journeysQuery.data ?? []
-  const next = useMemo(() => nextJourney(journeys), [journeys])
+  const next = useMemo(() => selectNextJourney(journeys), [journeys])
   const analysisQueries = useQueries({
     queries: journeys.map((journey) => ({
       queryKey: ['journey-analysis', journey.id],
@@ -287,7 +260,7 @@ export function DashboardPage() {
                   <Link to={`/app/flights/${flight.id}`} className="font-display text-lg text-soft hover:text-gold">{flight.flight_number} · {flight.origin.iata_code} → {flight.destination.iata_code}</Link>
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-soft/45">
                     <Clock3 size={11} aria-hidden="true" />
-                    {flight.fetched_at ? `${freshness(flight.fetched_at)} · ${formatUtcTimestamp(flight.fetched_at)} UTC` : freshness(null)}
+                    {flight.fetched_at ? `${freshnessLabel(flight.fetched_at)} · ${formatUtcTimestamp(flight.fetched_at)} UTC` : freshnessLabel(null)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2"><FlightStatusBadge status={flight.status} /><DataSourceBadge source={flight.data_source} /></div>

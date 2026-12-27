@@ -38,7 +38,7 @@ Status values: todo / done / blocked.
 - Live flight lookup — done (authenticated AeroDataBox lookups, five-minute memory cache, isolated from simulated journey data)
 - T22 Assistant panel - done (journey history, suggested prompts, grounded citations, notice, and 429/503 handling)
 - T23 Dashboard - done (next journey, active disruptions, route map, and recent updates with source and freshness)
-- T24 Frontend tests, build, and lint — todo
+- T24 Frontend tests, build, and lint - done (19 Vitest tests; production build and TypeScript checks pass; no standalone lint command is configured)
 - T25 Responsive and accessibility pass — todo
 
 ## Final
