@@ -55,9 +55,10 @@ connections and returns flight-data completeness and the non-bookable notice wit
 The pure `domain/detection.py` module compares consecutive snapshot states and reports status
 changes, cancellations, and configurable departure-delay or arrival-estimate shifts of at least
 15 minutes; smaller changes are ignored.
-Detected changes are persisted as uniquely keyed disruption events. New events create one
-owner-scoped alert per affected journey; `GET /alerts` and `PATCH /alerts/{id}/read` provide
-the authenticated alert inbox.
+Detected changes from one flight snapshot are combined into one uniquely keyed disruption
+event, and create one alert per affected user even when they have multiple journeys containing
+the flight. The event and alert summaries list the detected change types. `GET /alerts` and
+`PATCH /alerts/{id}/read` provide the authenticated alert inbox.
 The independent poll service checks flights in saved journeys, hashes provider snapshots, and
 only appends changed content before running detection. It runs in-process every
 `POLL_INTERVAL_SECONDS` (default 60; zero disables it) and once via

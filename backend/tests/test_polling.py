@@ -25,7 +25,7 @@ def test_poll_records_changed_snapshots_and_events_only_once(isolated_test_datab
             result = await poller.poll_once()
             assert result.flights_checked == 2
             assert result.snapshots_added == 1
-            assert result.events_created == 3
+            assert result.events_created == 1
 
             assert await session.scalar(
                 select(func.count(FlightSnapshot.id)).where(
@@ -36,8 +36,8 @@ def test_poll_records_changed_snapshots_and_events_only_once(isolated_test_datab
                 select(func.count(DisruptionEvent.id)).where(
                     DisruptionEvent.flight_id == outbound.id
                 )
-            ) == 3
-            assert await session.scalar(select(func.count(Alert.id))) == 3
+            ) == 1
+            assert await session.scalar(select(func.count(Alert.id))) == 1
 
             repeated = await poller.poll_once()
             assert repeated.snapshots_added == 0
@@ -51,6 +51,6 @@ def test_poll_records_changed_snapshots_and_events_only_once(isolated_test_datab
                 select(func.count(DisruptionEvent.id)).where(
                     DisruptionEvent.flight_id == outbound.id
                 )
-            ) == 3
+            ) == 1
 
     isolated_test_database(exercise)

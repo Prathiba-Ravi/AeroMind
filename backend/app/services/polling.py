@@ -69,8 +69,9 @@ class FlightPollService:
                 scheduled_arrival_at=flight.scheduled_arrival_at,
             )
             if changes:
-                events_created += await self._events.record_changes(
+                events_created += await self._events.record_snapshot_change(
                     flight,
+                    snapshot.id,
                     changes,
                     fetched_at,
                 )
