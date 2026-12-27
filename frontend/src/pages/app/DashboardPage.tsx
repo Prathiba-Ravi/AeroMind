@@ -1,239 +1,305 @@
-import { ArrowRight, Bell, Plane, Route } from 'lucide-react'
+import { useMemo } from 'react'
+import { useQueries, useQuery } from '@tanstack/react-query'
+import { ArrowRight, Clock3, Route, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext.tsx'
+import { FlightRouteMap, type RouteSegment } from '../../components/map/FlightRouteMap.tsx'
+import { Button } from '../../components/ui/Button.tsx'
+import { DataSourceBadge } from '../../components/ui/DataSourceBadge.tsx'
+import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { FlightStatusBadge, RiskBadge } from '../../components/ui/StatusBadge.tsx'
+import { useAlerts } from '../../hooks/useAlerts.ts'
+import { getJourneyAnalysis, listFlights, listJourneys } from '../../services/apiClient.ts'
+import type { AlertRead, JourneyAnalysisRead, JourneyRead, RiskLevel } from '../../types/api.ts'
+import { routeCodes } from '../../utils/journey.ts'
+import { formatAirportDate, formatAirportTime, formatUtcTime, formatUtcTimestamp } from '../../utils/time.ts'
+
+const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1]
+
+interface ActiveRisk {
+  id: string
+  journeyId: string
+  title: string
+  route: string
+  risk: RiskLevel
+}
+
+function upcomingDeparture(journey: JourneyRead): string | null {
+  const firstFlight = journey.segments[0]?.flight
+  if (!firstFlight) return null
+  return firstFlight.estimated_departure_at ?? firstFlight.scheduled_departure_at
+}
+
+function nextJourney(journeys: JourneyRead[]): JourneyRead | null {
+  const now = Date.now()
+  return journeys
+    .filter((journey) => {
+      const departure = upcomingDeparture(journey)
+      return departure !== null && Date.parse(departure) >= now
+    })
+    .sort((left, right) => Date.parse(upcomingDeparture(left)!) - Date.parse(upcomingDeparture(right)!))[0] ?? null
+}
+
+function freshness(fetchedAt: string | null): string {
+  if (!fetchedAt) return 'Freshness unavailable'
+  const fetched = Date.parse(fetchedAt)
+  if (!Number.isFinite(fetched)) return 'Freshness unavailable'
+  const minutes = Math.max(0, Math.floor((Date.now() - fetched) / 60_000))
+  if (minutes < 1) return 'Updated just now'
+  if (minutes < 60) return `Updated ${minutes} min ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `Updated ${hours} hr ago`
+  return `Updated ${Math.floor(hours / 24)} days ago`
+}
+
+function collectRisks(
+  journeys: JourneyRead[],
+  analyses: Array<{ data?: JourneyAnalysisRead; isLoading: boolean }>,
+): ActiveRisk[] {
+  return analyses.flatMap((query) => {
+    if (!query.data) return []
+    const journey = journeys.find((item) => item.id === query.data?.journey_id)
+    if (!journey) return []
+    return query.data.connections
+      .filter((connection) => connection.risk_level === 'AT_RISK' || connection.risk_level === 'MISSED')
+      .map((connection) => {
+        const inbound = journey.segments.find((item) => item.sequence_number === connection.inbound_sequence)?.flight
+        const outbound = journey.segments.find((item) => item.sequence_number === connection.outbound_sequence)?.flight
+        return {
+          id: `${journey.id}-${connection.inbound_sequence}-${connection.outbound_sequence}`,
+          journeyId: journey.id,
+          title: connection.risk_level === 'MISSED' ? 'Connection marked missed' : 'Connection at risk',
+          route: inbound && outbound
+            ? `${inbound.flight_number} → ${outbound.flight_number} at ${inbound.destination.iata_code}`
+            : `Connection ${connection.inbound_sequence} to ${connection.outbound_sequence}`,
+          risk: connection.risk_level,
+        }
+      })
+  })
+}
+
+function routeFor(journey: JourneyRead | null): RouteSegment[] {
+  if (!journey) return []
+  return journey.segments.map((segment) => ({
+    id: segment.flight.id,
+    origin: segment.flight.origin,
+    destination: segment.flight.destination,
+    animatePlane: true,
+  }))
+}
+
+function ActiveAlert({ alert }: { alert: AlertRead }) {
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-3 border-b border-soft/10 py-4 last:border-b-0">
+      <div className="min-w-0">
+        <h3 className="font-display text-lg text-soft">{alert.title}</h3>
+        <p className="mt-1 max-w-2xl font-sans text-xs leading-relaxed text-soft/65">{alert.message}</p>
+        <time dateTime={alert.created_at} className="mt-2 block font-mono text-[10px] text-soft/40">
+          {formatUtcTimestamp(alert.created_at)} UTC
+        </time>
+      </div>
+      {alert.journey_id && (
+        <Link to={`/app/journeys/${alert.journey_id}`} className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-aviation hover:text-gold">
+          Open journey <span aria-hidden="true">→</span>
+        </Link>
+      )}
+    </li>
+  )
+}
 
 export function DashboardPage() {
-  const prefersReducedMotion = useReducedMotion()
+  const { token } = useAuth()
+  const reduced = useReducedMotion()
+  const journeysQuery = useQuery({
+    queryKey: ['journeys'],
+    queryFn: ({ signal }) => listJourneys(token, signal),
+  })
+  const alertsQuery = useAlerts(token)
+  const flightsQuery = useQuery({
+    queryKey: ['flights', 'dashboard-recent'],
+    queryFn: ({ signal }) => listFlights({}, signal),
+  })
+
+  const journeys = journeysQuery.data ?? []
+  const next = useMemo(() => nextJourney(journeys), [journeys])
+  const analysisQueries = useQueries({
+    queries: journeys.map((journey) => ({
+      queryKey: ['journey-analysis', journey.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => getJourneyAnalysis(journey.id, token, signal),
+    })),
+  })
+  const risks = collectRisks(journeys, analysisQueries)
+  const alerts = alertsQuery.data ?? []
+  const activeAlerts = alerts.slice(0, 4)
+  const recentFlights = [...(flightsQuery.data ?? [])]
+    .sort((left, right) => Date.parse(right.fetched_at ?? '') - Date.parse(left.fetched_at ?? ''))
+    .slice(0, 5)
+  const nextFlight = next?.segments[0]?.flight
+  const routeSegments = useMemo(() => routeFor(next), [next])
+  const analysesLoading = analysisQueries.some((query) => query.isLoading)
+  const analysesFailed = analysisQueries.some((query) => query.isError)
 
   return (
-    <div className="space-y-12">
-      {/* Editorial header */}
-      <header className="border-b border-soft/10 pb-8">
-        <p className="eyebrow">AeroMind Flight Deck · Overview</p>
+    <div className="space-y-9 sm:space-y-12">
+      <header className="border-b border-soft/10 pb-7 sm:pb-8">
+        <p className="eyebrow">AeroMind flight deck · overview</p>
         <div className="rule-gold mt-4" />
-        <h1 className="mt-5 font-display text-4xl font-medium tracking-[0.03em] text-soft sm:text-5xl">
-          Journey Command
-        </h1>
+        <h1 className="mt-5 font-display text-4xl font-medium tracking-[0.03em] text-soft sm:text-5xl">Journey Command</h1>
         <p className="mt-3 max-w-2xl font-sans text-sm leading-relaxed text-soft/75 sm:text-base">
-          Calm situational awareness for multi-leg travel. Inspect flight states,
-          connection buffers, and possible rescue paths before a delay becomes a
-          missed connection.
+          Your next departure, connection risks, and the latest changes across saved journeys.
         </p>
       </header>
 
-      {/* Editorial Feature: JFK — LAX — ORD Connection Illustration */}
-      <section
-        aria-label="Connection rescue illustration"
-        className="relative overflow-hidden rounded-[2px] border border-soft/12 bg-[#081928] px-6 py-7 sm:px-8 sm:py-8"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <p className="eyebrow">Connection Watch</p>
-            <h2 className="mt-2 font-display text-2xl font-medium text-soft sm:text-3xl">
-              From Delay to Rescue
-            </h2>
+      <section aria-labelledby="next-journey-title" className="grid min-w-0 gap-5 lg:grid-cols-12 lg:gap-7">
+        <div className="min-w-0 border-l-2 border-gold/65 bg-ocean/25 px-4 py-5 sm:px-6 sm:py-6 lg:col-span-7">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="eyebrow">Next journey</p>
+              <h2 id="next-journey-title" className="mt-2 font-display text-2xl text-soft sm:text-3xl">
+                {journeysQuery.isLoading ? 'Finding your next journey…' : next?.name ?? 'No upcoming journey'}
+              </h2>
+            </div>
+            <Route size={18} aria-hidden="true" className="text-gold" />
           </div>
-          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-soft/50">
-            Illustration, sample data
-          </span>
+
+          {journeysQuery.isLoading && (
+            <div aria-busy="true" className="mt-5 space-y-3">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          )}
+          {journeysQuery.isError && (
+            <div role="alert" className="mt-4">
+              <p className="font-sans text-sm text-red-100">Could not load journeys: {journeysQuery.error.message}</p>
+              <Button type="button" size="sm" variant="secondary" className="mt-3" onClick={() => void journeysQuery.refetch()}>Try again</Button>
+            </div>
+          )}
+          {!journeysQuery.isLoading && !journeysQuery.isError && next && nextFlight && (
+            <>
+              <p className="mt-3 break-words font-mono text-xs tracking-[0.1em] text-aviation">{routeCodes(next.segments)}</p>
+              <div className="mt-5 border-t border-soft/10 pt-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-soft/50">Next departure · {nextFlight.origin.iata_code} local</p>
+                <p className="mt-1 font-display text-2xl text-soft">
+                  {formatAirportTime(nextFlight.estimated_departure_at ?? nextFlight.scheduled_departure_at, nextFlight.origin.timezone)}
+                  {nextFlight.estimated_departure_at && <span className="ml-2 font-sans text-xs text-gold">Estimated</span>}
+                </p>
+                <p className="mt-1 font-mono text-[11px] text-soft/50">
+                  {formatAirportDate(nextFlight.estimated_departure_at ?? nextFlight.scheduled_departure_at, nextFlight.origin.timezone)}
+                  {' · '}{formatUtcTime(nextFlight.estimated_departure_at ?? nextFlight.scheduled_departure_at)} UTC
+                </p>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-soft/10 pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FlightStatusBadge status={nextFlight.status} />
+                  <DataSourceBadge source={nextFlight.data_source} />
+                </div>
+                <Link to={`/app/journeys/${next.id}`} className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-gold hover:text-soft">
+                  Open journey <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+              </div>
+            </>
+          )}
+          {!journeysQuery.isLoading && !journeysQuery.isError && !next && (
+            <div className="mt-4">
+              <p className="font-sans text-sm text-soft/60">Save a journey to see its next departure here.</p>
+              <Link to="/app/journeys" className="mt-3 inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-gold hover:text-soft">Open journeys →</Link>
+            </div>
+          )}
         </div>
 
-        {/* Flight line (JFK - LAX - ORD) with gliding plane */}
-        <div className="relative mt-8">
-          <div className="relative flex items-center justify-between gap-2">
-            {/* Background route track */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2"
-            >
-              <svg
-                viewBox="0 0 600 40"
-                preserveAspectRatio="none"
-                className="h-10 w-full overflow-visible"
-                fill="none"
-              >
-                <path
-                  d="M 0 20 Q 150 4 300 20 T 600 20"
-                  stroke="#4D91AC"
-                  strokeOpacity="0.35"
-                  strokeWidth="1.5"
-                  strokeDasharray="4 6"
-                />
-                <path
-                  d="M 0 20 Q 150 4 300 20"
-                  stroke="#D6B77B"
-                  strokeOpacity="0.65"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </div>
-
-            {/* Gliding plane along the route (pure transform, respects prefers-reduced-motion) */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-10 top-1/2 z-10 -translate-y-1/2"
-            >
-              <motion.div
-                className="w-full"
-                initial={prefersReducedMotion ? { x: '48%' } : { x: '8%', opacity: 0.7 }}
-                animate={
-                  prefersReducedMotion
-                    ? { x: '48%', opacity: 1 }
-                    : {
-                        x: ['8%', '48%', '92%'],
-                        opacity: [0.65, 1, 0.7],
-                      }
-                }
-                transition={
-                  prefersReducedMotion
-                    ? { duration: 0 }
-                    : {
-                        duration: 8.5,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      }
-                }
-              >
-                <div className="flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-midnight/90 text-gold ring-1 ring-gold/45">
-                  <Plane size={14} className="rotate-45" />
-                </div>
-              </motion.div>
-            </div>
-
-            {/* JFK Node */}
-            <div className="relative z-20 bg-[#081928] pr-3">
-              <p className="font-mono text-lg font-medium tracking-wider text-soft sm:text-xl">
-                JFK
-              </p>
-              <p className="font-sans text-xs text-soft/60">New York</p>
-            </div>
-
-            {/* LAX Transfer Node */}
-            <div className="relative z-20 bg-[#081928] px-3 text-center">
-              <p className="font-mono text-lg font-medium tracking-wider text-gold sm:text-xl">
-                LAX
-              </p>
-              <p className="font-sans text-xs text-soft/60">Transfer</p>
-            </div>
-
-            {/* ORD Node */}
-            <div className="relative z-20 bg-[#081928] pl-3 text-right">
-              <p className="font-mono text-lg font-medium tracking-wider text-soft sm:text-xl">
-                ORD
-              </p>
-              <p className="font-sans text-xs text-soft/60">Chicago</p>
-            </div>
+        <section aria-label="Next journey route map" className="min-w-0 lg:col-span-5">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <p className="eyebrow">Route map</p>
+            {next && <span className="font-mono text-[10px] text-soft/45">{routeSegments.length} leg{routeSegments.length === 1 ? '' : 's'}</span>}
           </div>
+          <FlightRouteMap routes={routeSegments} heightClass="h-64 sm:h-72 lg:h-full lg:min-h-72" emptyMessage={journeysQuery.isLoading ? 'Loading the next journey route…' : 'A route map appears when an upcoming journey is saved.'} />
+        </section>
+      </section>
 
-          {/* Editorial metadata row beneath the route */}
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-soft/10 pt-5">
-            <div className="flex flex-wrap items-center gap-4">
-              <FlightStatusBadge status="delayed" />
-              <RiskBadge risk="AT_RISK" />
-            </div>
-            <p className="font-sans text-xs text-soft/65">
-              Inbound delay narrows the LAX transfer window — AeroMind surfaces
-              schedule alternatives automatically.
-            </p>
+      <section aria-labelledby="active-disruptions-title" className="grid gap-6 border-y border-soft/10 py-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-10 lg:py-7">
+        <div>
+          <p className="eyebrow">Watch list</p>
+          <div className="mt-2 flex items-center gap-2">
+            <TriangleAlert size={17} aria-hidden="true" className="text-gold" />
+            <h2 id="active-disruptions-title" className="font-display text-2xl text-soft">Active disruptions</h2>
           </div>
+          <p className="mt-2 max-w-sm font-sans text-sm leading-relaxed text-soft/60">Connection risks and recent alerts that may affect saved journeys.</p>
+          <Link to="/app/alerts" className="mt-4 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-aviation hover:text-gold">Alerts inbox <ArrowRight size={13} aria-hidden="true" /></Link>
+        </div>
+        <div>
+          {(alertsQuery.isLoading || analysesLoading) && (
+            <div aria-busy="true" aria-label="Checking disruptions" className="space-y-3">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-5/6" />
+            </div>
+          )}
+          {alertsQuery.isError && <p role="alert" className="mb-3 font-sans text-xs text-red-100">Alerts could not be loaded: {alertsQuery.error.message}</p>}
+          {analysesFailed && <p role="status" className="mb-3 font-sans text-xs text-gold">Some connection checks could not be loaded.</p>}
+          {!alertsQuery.isLoading && !alertsQuery.isError && !analysesLoading && risks.length === 0 && activeAlerts.length === 0 && (
+            <p role="status" className="border-l border-aviation/50 py-2 pl-3 font-sans text-sm text-soft/60">No at-risk connections or recent alerts.</p>
+          )}
+          {!alertsQuery.isLoading && !analysesLoading && (risks.length > 0 || activeAlerts.length > 0) && (
+            <ul className="divide-y divide-soft/10">
+              {risks.slice(0, 4).map((risk, index) => (
+                <motion.li key={risk.id} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : 0.26, delay: reduced ? 0 : Math.min(index * 0.05, 0.2), ease: EASE }} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="font-display text-lg text-soft">{risk.title}</p>
+                    <p className="mt-0.5 font-mono text-[10px] text-soft/50">{risk.route}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <RiskBadge risk={risk.risk} pulse={risk.risk === 'MISSED'} />
+                    <Link to={`/app/journeys/${risk.journeyId}`} className="font-mono text-[10px] uppercase tracking-[0.1em] text-aviation hover:text-gold">View</Link>
+                  </div>
+                </motion.li>
+              ))}
+              {activeAlerts.map((alert) => <ActiveAlert key={alert.id} alert={alert} />)}
+            </ul>
+          )}
         </div>
       </section>
 
-      {/* Uneven Editorial Composition (asymmetric 7 / 5 split, not 3 identical cards) */}
-      <section aria-label="Flight deck sections">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Primary editorial feature (7 cols) */}
-          <Link
-            to="/app/journeys"
-            className="group min-w-0 lg:col-span-7 flex flex-col justify-between rounded-[2px] border border-soft/12 bg-ocean/30 p-7 sm:p-9 transition-[transform,border-color,background-color] duration-300 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-gold/45 hover:bg-ocean/45"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="eyebrow">Multi-Leg Travel</span>
-                <Route
-                  size={18}
-                  aria-hidden="true"
-                  className="text-gold transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:scale-110"
-                />
-              </div>
-              <div className="rule-gold mt-4" />
-              <h2 className="mt-6 font-display text-3xl font-medium leading-tight text-soft sm:text-4xl">
-                Journeys &amp; Connection Rescue
-              </h2>
-              <p className="mt-4 max-w-xl font-sans text-sm leading-relaxed text-soft/75 sm:text-base">
-                Build ordered itineraries, monitor live transfer buffers against
-                assumed domestic and international minimums, and inspect possible
-                alternative routes when a leg slips.
-              </p>
-            </div>
-
-            <div className="mt-10 flex items-center justify-between border-t border-soft/10 pt-5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-gold">
-                Open Journeys
-              </span>
-              <ArrowRight
-                size={15}
-                aria-hidden="true"
-                className="text-gold transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1"
-              />
-            </div>
-          </Link>
-
-          {/* Right asymmetric column (5 cols, two distinct stacked entries) */}
-          <div className="min-w-0 lg:col-span-5 flex flex-col justify-between gap-6">
-            <Link
-              to="/app/flights"
-              className="group min-w-0 flex-1 rounded-[2px] border border-soft/12 border-l-2 border-l-aviation/70 bg-[#081928] p-6 transition-[transform,border-color,background-color] duration-300 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-gold/45 hover:border-l-gold hover:bg-ocean/35"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="eyebrow text-aviation">Schedules &amp; Maps</span>
-                <Plane size={16} aria-hidden="true" className="text-aviation group-hover:text-gold" />
-              </div>
-              <h2 className="mt-3 font-display text-2xl font-medium text-soft">
-                Flight Explorer
-              </h2>
-              <p className="mt-2 font-sans text-sm leading-relaxed text-soft/65">
-                Search simulated routes with airport autocomplete, local &amp; UTC
-                times, and append-only snapshot history.
-              </p>
-              <div className="mt-5 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-gold">
-                <span>Explore flights</span>
-                <ArrowRight
-                  size={13}
-                  aria-hidden="true"
-                  className="transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1"
-                />
-              </div>
-            </Link>
-
-            <Link
-              to="/app/alerts"
-              className="group min-w-0 rounded-[2px] border border-soft/12 bg-midnight px-6 py-5 transition-[transform,border-color,background-color] duration-300 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-gold/45 hover:bg-ocean/25"
-            >
-              <div className="flex items-center justify-between gap-4">
+      <section aria-labelledby="recent-updates-title">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-soft/10 pb-3">
+          <div>
+            <p className="eyebrow">Schedule record</p>
+            <h2 id="recent-updates-title" className="mt-1 font-display text-2xl text-soft">Recent flight updates</h2>
+          </div>
+          <Link to="/app/flights" className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-aviation hover:text-gold">Flight explorer <ArrowRight size={12} aria-hidden="true" /></Link>
+        </div>
+        {flightsQuery.isLoading && (
+          <div aria-busy="true" aria-label="Loading recent flight updates" className="space-y-3 pt-4"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div>
+        )}
+        {flightsQuery.isError && (
+          <div role="alert" className="pt-4">
+            <p className="font-sans text-sm text-red-100">Recent updates could not be loaded: {flightsQuery.error.message}</p>
+            <Button type="button" size="sm" variant="secondary" className="mt-3" onClick={() => void flightsQuery.refetch()}>Try again</Button>
+          </div>
+        )}
+        {!flightsQuery.isLoading && !flightsQuery.isError && recentFlights.length === 0 && (
+          <p role="status" className="border-l border-aviation/50 py-3 pl-3 font-sans text-sm text-soft/60">No recent flight records are available.</p>
+        )}
+        {!flightsQuery.isLoading && !flightsQuery.isError && recentFlights.length > 0 && (
+          <ol className="divide-y divide-soft/10">
+            {recentFlights.map((flight, index) => (
+              <motion.li key={flight.id} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : 0.28, delay: reduced ? 0 : Math.min(index * 0.045, 0.18), ease: EASE }} className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2.5">
-                    <Bell size={15} aria-hidden="true" className="text-gold" />
-                    <h2 className="font-display text-xl font-medium text-soft">
-                      Disruption Alerts
-                    </h2>
-                  </div>
-                  <p className="mt-1.5 font-sans text-xs leading-relaxed text-soft/65">
-                    Real-time WebSocket inbox for schedule shifts and connection
-                    warnings.
+                  <Link to={`/app/flights/${flight.id}`} className="font-display text-lg text-soft hover:text-gold">{flight.flight_number} · {flight.origin.iata_code} → {flight.destination.iata_code}</Link>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-soft/45">
+                    <Clock3 size={11} aria-hidden="true" />
+                    {flight.fetched_at ? `${freshness(flight.fetched_at)} · ${formatUtcTimestamp(flight.fetched_at)} UTC` : freshness(null)}
                   </p>
                 </div>
-                <ArrowRight
-                  size={15}
-                  aria-hidden="true"
-                  className="shrink-0 text-gold transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1"
-                />
-              </div>
-            </Link>
-          </div>
-        </div>
+                <div className="flex shrink-0 items-center gap-2"><FlightStatusBadge status={flight.status} /><DataSourceBadge source={flight.data_source} /></div>
+              </motion.li>
+            ))}
+          </ol>
+        )}
       </section>
+
+      <p className="border-l border-gold/40 pl-4 font-sans text-xs leading-relaxed text-soft/50">
+        Journey, alert, and flight records on this dashboard use simulated data. Live flight lookup is separate.
+      </p>
     </div>
   )
 }
