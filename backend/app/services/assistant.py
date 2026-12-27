@@ -17,7 +17,16 @@ from app.schemas.assistant import (
 )
 from app.services.facts import FactsBundleService
 
-_CITATION_PATTERN = re.compile(r"\[([^\[\]]+)]")
+MAX_ASSISTANT_PROMPT_BYTES = 100_000
+_CITATION_PATTERN = re.compile(r"\[(?:flight|alert|connection):[^\[\]]+]")
+
+
+class GroundingError(RuntimeError):
+    pass
+
+
+class AssistantPromptTooLarge(ValueError):
+    pass
 
 
 class AssistantService:
@@ -42,9 +51,12 @@ class AssistantService:
                 return None
             bundle = loaded
 
+        prompt = build_grounded_prompt(request.message, bundle)
+        if len(prompt.encode("utf-8")) > MAX_ASSISTANT_PROMPT_BYTES:
+            raise AssistantPromptTooLarge("Assistant facts exceed the request size limit")
         await self._session.commit()
         answer = await provider.generate(
-            build_grounded_prompt(request.message, bundle),
+            prompt,
             system_instruction=GROUNDED_SYSTEM_INSTRUCTION,
         )
         references = _cited_facts(answer, bundle.facts)
@@ -94,8 +106,14 @@ class AssistantService:
 
 
 def _cited_facts(answer: str, facts: list[FactItem]) -> list[FactItem]:
-    citations = set(_CITATION_PATTERN.findall(answer))
-    return [fact for fact in facts if fact.reference_id in citations]
+    citations = set(match[1:-1] for match in _CITATION_PATTERN.findall(answer))
+    valid_references = {fact.reference_id for fact in facts}
+    if citations - valid_references:
+        raise GroundingError("Assistant response cited facts that were not provided")
+    references = [fact for fact in facts if fact.reference_id in citations]
+    if facts and not references:
+        raise GroundingError("Assistant response did not cite any provided facts")
+    return references
 
 
-__all__ = ["AssistantService"]
+__all__ = ["AssistantPromptTooLarge", "AssistantService", "GroundingError"]

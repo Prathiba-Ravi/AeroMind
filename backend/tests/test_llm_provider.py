@@ -47,6 +47,7 @@ def test_gemini_provider_uses_verified_rest_request_without_key_in_url(monkeypat
     assert request_details["body"]["systemInstruction"]["parts"][0]["text"] == (
         "Use only provided facts."
     )
+    assert request_details["body"]["generationConfig"]["maxOutputTokens"] == 1024
     assert request_details["timeout"] == 20
 
 
@@ -75,6 +76,16 @@ def test_gemini_provider_sanitizes_rate_limit_errors(monkeypatch) -> None:
         asyncio.run(provider.generate("Prompt"))
 
     assert "test-api-key" not in str(error.value)
+
+
+def test_gemini_provider_rejects_oversized_responses(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.llm.provider.urlopen",
+        lambda *_args, **_kwargs: BytesIO(b"x" * 2_000_001),
+    )
+
+    with pytest.raises(LLMProviderError, match="exceeds the size limit"):
+        asyncio.run(GeminiProvider(api_key="test-api-key").generate("Prompt"))
 
 
 def test_llm_dependency_returns_clear_503_when_key_is_missing(monkeypatch) -> None:

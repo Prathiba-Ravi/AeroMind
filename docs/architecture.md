@@ -80,6 +80,9 @@ those IDs and instructs the model to state when the bundle lacks evidence.
 and assistant messages, and returns only bundle references explicitly cited by the model.
 `GET /assistant/history` returns the authenticated user's recent messages, optionally scoped
 to a journey; both routes enforce user ownership.
+Assistant requests are capped at 4,000 characters and 100 KB of serialized facts; generated
+responses are limited to 1,024 tokens and 2 MB. Responses with unknown or missing citations
+are rejected rather than returned as grounded answers.
 `/ws/alerts` authenticates on the first WebSocket message, then sends per-user
 `alert.created` events and supports ping/pong. The in-memory connection manager is for a
 single API process; multi-process deployments need a shared pub/sub broker.

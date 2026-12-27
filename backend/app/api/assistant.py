@@ -15,7 +15,7 @@ from app.schemas.assistant import (
     AssistantAsk,
     AssistantHistoryItemRead,
 )
-from app.services.assistant import AssistantService
+from app.services.assistant import AssistantPromptTooLarge, AssistantService, GroundingError
 from app.services.facts import FactsDataUnavailableError
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
@@ -30,6 +30,13 @@ async def ask_assistant(
 ) -> AssistantAnswerRead:
     try:
         answer = await service.ask(user.id, request, provider)
+    except AssistantPromptTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except GroundingError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="AI assistant returned an answer that could not be grounded",
+        ) from exc
     except LLMProviderError as exc:
         raise HTTPException(
             status_code=503,

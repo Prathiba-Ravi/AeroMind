@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from app.api.dependencies import get_db
+from app.api.websockets import MAX_AUTH_MESSAGE_LENGTH
 from app.auth.providers import AuthenticationError
 from app.main import app
 from app.models import User
@@ -67,6 +68,19 @@ def test_websocket_closes_invalid_authentication(monkeypatch) -> None:
         with TestClient(app) as client:
             with client.websocket_connect("/ws/alerts") as websocket:
                 websocket.send_json({"type": "auth", "token": "invalid"})
+                with pytest.raises(WebSocketDisconnect) as disconnect:
+                    websocket.receive_json()
+                assert disconnect.value.code == 4401
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_websocket_rejects_oversized_auth_message() -> None:
+    app.dependency_overrides[get_db] = _empty_db
+    try:
+        with TestClient(app) as client:
+            with client.websocket_connect("/ws/alerts") as websocket:
+                websocket.send_text("x" * (MAX_AUTH_MESSAGE_LENGTH + 1))
                 with pytest.raises(WebSocketDisconnect) as disconnect:
                     websocket.receive_json()
                 assert disconnect.value.code == 4401

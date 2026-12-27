@@ -1,14 +1,21 @@
+import asyncio
 import json
 from datetime import date
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import ChatMessage, Journey
 from app.providers.flights import MockProvider
-from app.schemas.assistant import AssistantAsk
-from app.services.assistant import AssistantService
+from app.schemas.assistant import AssistantAsk, FactItem, FactsBundle
+from app.services.assistant import (
+    AssistantPromptTooLarge,
+    AssistantService,
+    GroundingError,
+    _cited_facts,
+)
 from app.services.facts import FactsBundleService
 from scripts.seed_mock_data import seed_mock_data
 
@@ -25,7 +32,7 @@ class FakeProvider:
         references = [fact["reference_id"] for fact in facts]
         return (
             f"The cited sample facts are available "
-            f"{''.join(f'[{ref}]' for ref in references)} [flight:unknown]."
+            f"{''.join(f'[{ref}]' for ref in references)}."
         )
 
 
@@ -80,6 +87,52 @@ def test_assistant_persists_messages_and_only_resolves_valid_citations(
             ]
 
     isolated_test_database(exercise)
+
+
+def test_assistant_rejects_unknown_or_missing_citations() -> None:
+    fact = FactItem(
+        reference_id="flight:known",
+        kind="flight",
+        source_id=None,
+        summary="Known sample fact",
+        data={"status": "scheduled"},
+    )
+
+    with pytest.raises(GroundingError, match="not provided"):
+        _cited_facts("The flight is delayed [flight:unknown].", [fact])
+    with pytest.raises(GroundingError, match="did not cite"):
+        _cited_facts("The flight is delayed.", [fact])
+
+
+def test_assistant_rejects_oversized_facts_before_calling_provider() -> None:
+    class LargeFactsService:
+        async def build(self, journey_id, _user_id):
+            return FactsBundle(
+                journey_id=journey_id,
+                facts=[
+                    FactItem(
+                        reference_id="flight:known",
+                        kind="flight",
+                        source_id=None,
+                        summary="Large fact",
+                        data={"details": "x" * 101_000},
+                    )
+                ],
+            )
+
+    journey_id, user_id = uuid4(), uuid4()
+    provider = FakeProvider()
+    service = AssistantService(None, LargeFactsService())
+
+    with pytest.raises(AssistantPromptTooLarge, match="request size limit"):
+        asyncio.run(
+            service.ask(
+                user_id,
+                AssistantAsk(message="Explain", journey_id=journey_id),
+                provider,
+            )
+        )
+    assert provider.calls == 0
 
 
 def test_assistant_does_not_answer_for_another_users_journey(
