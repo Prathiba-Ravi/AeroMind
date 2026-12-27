@@ -19,6 +19,7 @@ from app.llm import GeminiProvider, LLMConfigurationError, LLMProvider
 from app.models import User
 from app.providers.flights import FlightDataProvider, MockFlightDataProvider, MockProvider
 from app.services.alerts import AlertService
+from app.services.assistant import AssistantService
 from app.services.dev_simulation import DevSimulationService
 from app.services.facts import FactsBundleService
 from app.services.journey_analysis import JourneyAnalysisService
@@ -77,6 +78,13 @@ def get_facts_bundle_service(
     provider: Annotated[FlightDataProvider, Depends(get_flight_data_provider)],
 ) -> FactsBundleService:
     return FactsBundleService(session, provider)
+
+
+def get_assistant_service(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    facts_service: Annotated[FactsBundleService, Depends(get_facts_bundle_service)],
+) -> AssistantService:
+    return AssistantService(session, facts_service)
 
 
 def get_alert_service(

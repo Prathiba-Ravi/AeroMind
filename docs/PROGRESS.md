@@ -21,7 +21,7 @@ Status values: todo / done / blocked.
 - G1 F5 Move Copilot instructions to `.github/` — done
 - T12 LLM provider — done
 - T13 FactsBundle and grounded answers — done
-- T14 Assistant endpoint and history — todo
+- T14 Assistant endpoint and history — done
 - T15 WebSockets — todo
 - T16 Security pass — todo
 

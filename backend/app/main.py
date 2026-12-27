@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.alerts import router as alerts_router
+from app.api.assistant import router as assistant_router
 from app.api.dev import router as dev_router
 from app.api.flights import router as flights_router
 from app.api.journeys import router as journeys_router
@@ -92,6 +93,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     app.include_router(flights_router)
     app.include_router(journeys_router)
     app.include_router(alerts_router)
+    app.include_router(assistant_router)
     if app_settings.environment != "production":
         app.include_router(dev_router)
     app.add_middleware(

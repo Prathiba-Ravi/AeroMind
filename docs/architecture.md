@@ -76,3 +76,7 @@ do not submit sensitive, confidential, or personal information on that tier.
 `FactsBundleService` assembles provider-backed flight state, computed connection analysis,
 and journey alerts under stable reference IDs. The grounded prompt requires citations to
 those IDs and instructs the model to state when the bundle lacks evidence.
+`POST /assistant` accepts a question with an optional owned journey ID, persists the user
+and assistant messages, and returns only bundle references explicitly cited by the model.
+`GET /assistant/history` returns the authenticated user's recent messages, optionally scoped
+to a journey; both routes enforce user ownership.
