@@ -65,3 +65,11 @@ only appends changed content before running detection. It runs in-process every
 `uv run python -m scripts.poll_flights`. Non-production environments expose the authenticated
 `POST /dev/simulate-disruption` endpoint to create a deterministic 30-minute mock delay; the
 poller records its snapshot and resulting events.
+
+The LLM adapter uses Google's `generateContent` REST API and the configurable
+`GEMINI_MODEL` (default `gemini-3.8-flash`, verified as stable in the official model
+documentation on 2026-12-27). `GEMINI_API_KEY` is optional at startup; assistant requests
+return HTTP 503 when it is missing. Google's published free-tier rate limits are project-,
+model-, and tier-dependent, so check the active AI Studio limits. Google's terms state that
+unpaid-tier prompts and responses may be used to improve products and reviewed by humans;
+do not submit sensitive, confidential, or personal information on that tier.

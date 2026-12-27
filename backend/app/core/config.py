@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     oidc_jwks_url: str | None = None
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_timeout_seconds: int = Field(default=20, ge=1, le=120)
 
     @field_validator("database_url", "test_database_url")
     @classmethod

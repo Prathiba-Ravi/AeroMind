@@ -15,6 +15,7 @@ from app.auth.providers import (
 )
 from app.core.config import get_settings
 from app.db.session import get_db
+from app.llm import GeminiProvider, LLMConfigurationError, LLMProvider
 from app.models import User
 from app.providers.flights import FlightDataProvider, MockFlightDataProvider, MockProvider
 from app.services.alerts import AlertService
@@ -35,6 +36,26 @@ def get_mock_flight_data_provider(
     session: Annotated[AsyncSession, Depends(get_db)],
 ) -> MockFlightDataProvider:
     return MockProvider(session)
+
+
+def get_llm_provider() -> LLMProvider:
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="AI assistant unavailable: GEMINI_API_KEY is not configured",
+        )
+    try:
+        return GeminiProvider(
+            api_key=settings.gemini_api_key,
+            model=settings.gemini_model,
+            timeout_seconds=settings.gemini_timeout_seconds,
+        )
+    except LLMConfigurationError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="AI assistant configuration is invalid",
+        ) from exc
 
 
 def get_journey_service(
