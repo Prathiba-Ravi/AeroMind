@@ -10,6 +10,7 @@ export interface RouteSegment {
   origin: AirportSummary
   destination: AirportSummary
   color?: string
+  opacity?: number
   dashed?: boolean
   animatePlane?: boolean
 }
@@ -192,7 +193,7 @@ export function FlightRouteMap({
                 pathOptions={{
                   color: route.color ?? '#D6B77B',
                   weight: 2.25,
-                  opacity: 0.85,
+                  opacity: route.opacity ?? 0.85,
                   dashArray: route.dashed ? '6 6' : undefined,
                 }}
               />

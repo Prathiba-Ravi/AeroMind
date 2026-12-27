@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ArrowLeft, Pencil, RefreshCw, Search } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Link, useParams } from 'react-router-dom'
 import { RouteRibbon } from '../../components/journey/RouteRibbon.tsx'
@@ -10,8 +10,12 @@ import { DataSourceBadge } from '../../components/ui/DataSourceBadge.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { FlightStatusBadge, RiskBadge } from '../../components/ui/StatusBadge.tsx'
 import { useAuth } from '../../auth/AuthContext.tsx'
-import { getJourney, getJourneyAnalysis } from '../../services/apiClient.ts'
-import type { ConnectionAnalysisRead, FlightSummaryRead, JourneyRead } from '../../types/api.ts'
+import { findJourneyRescue, getJourney, getJourneyAnalysis } from '../../services/apiClient.ts'
+import type {
+  ConnectionAnalysisRead,
+  FlightSummaryRead,
+  JourneyRead,
+} from '../../types/api.ts'
 import { formatMinutes, routeCodes, worstRisk } from '../../utils/journey.ts'
 import {
   formatAirportDate,
@@ -222,6 +226,17 @@ export function JourneyDetailPage() {
                     </div>
                   )}
                   {connection && <Layover connection={connection} city={segment.flight.destination.city} />}
+                  {connection &&
+                    (connection.risk_level === 'AT_RISK' || connection.risk_level === 'MISSED') &&
+                    journey.segments[index + 1] && (
+                      <ConnectionRescue
+                        journeyId={journey.id}
+                        token={token}
+                        connection={connection}
+                        inbound={segment.flight}
+                        original={journey.segments[index + 1].flight}
+                      />
+                    )}
                 </motion.li>
               )
             })}
@@ -248,6 +263,229 @@ export function JourneyDetailPage() {
       </div>
     </div>
   )
+}
+
+function ConnectionRescue({
+  journeyId,
+  token,
+  connection,
+  inbound,
+  original,
+}: {
+  journeyId: string
+  token: string | null
+  connection: ConnectionAnalysisRead
+  inbound: FlightSummaryRead
+  original: FlightSummaryRead
+}) {
+  const reduced = useReducedMotion()
+  const [selectedIndex, setSelectedIndex] = useState(0)
+  const rescueMutation = useMutation({
+    mutationFn: () => findJourneyRescue(journeyId, token),
+  })
+  const rescueConnection = rescueMutation.data?.connections.find(
+    (item) => item.inbound_sequence === connection.inbound_sequence,
+  )
+  const options = rescueConnection?.options ?? []
+  const selectedOption = options[Math.min(selectedIndex, Math.max(options.length - 1, 0))]
+  const originalRoutes = [inbound, original].map((flight, index) => ({
+    id: `original-${connection.inbound_sequence}-${index}-${flight.id}`,
+    origin: flight.origin,
+    destination: flight.destination,
+    color: '#8DA1AA',
+    opacity: 0.38,
+    dashed: true,
+  }))
+  const alternativeRoutes = selectedOption
+    ? [inbound, ...selectedOption.flights].map((flight, index, flights) => ({
+        id: `alternative-${connection.inbound_sequence}-${selectedIndex}-${index}-${flight.id}`,
+        origin: flight.origin,
+        destination: flight.destination,
+        color: '#D6B77B',
+        opacity: 0.95,
+        animatePlane: index === flights.length - 1,
+      }))
+    : []
+
+  return (
+    <section
+      aria-labelledby={`rescue-title-${connection.inbound_sequence}`}
+      className="relative ml-8 border-l border-gold/30 py-2 pl-4 sm:pl-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="eyebrow">Connection rescue</p>
+          <h3
+            id={`rescue-title-${connection.inbound_sequence}`}
+            className="mt-1 font-display text-xl text-soft"
+          >
+            Options from {inbound.destination.iata_code} to {original.destination.iata_code}
+          </h3>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={() => rescueMutation.mutate()}
+          disabled={rescueMutation.isPending}
+        >
+          {rescueMutation.isPending ? (
+            <RefreshCw size={13} aria-hidden="true" className="animate-spin" />
+          ) : (
+            <Search size={13} aria-hidden="true" />
+          )}
+          {rescueMutation.isPending ? 'Searching schedules…' : options.length ? 'Refresh alternatives' : 'Find alternatives'}
+        </Button>
+      </div>
+      <p className="mt-3 font-sans text-xs leading-relaxed text-soft/60">
+        Possible, not confirmed bookable. Schedule data does not confirm availability.
+      </p>
+
+      {rescueMutation.isError && (
+        <div role="alert" className="mt-4 border border-red-400/30 p-4">
+          <p className="font-sans text-sm text-red-200">
+            Could not search alternatives: {errorText(rescueMutation.error)}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+            onClick={() => rescueMutation.mutate()}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {rescueMutation.isSuccess && options.length === 0 && (
+        <div className="mt-4 border border-soft/12 bg-[#081928]/70 p-4" role="status">
+          <p className="font-display text-lg text-soft">No possible alternatives found</p>
+          <p className="mt-1 font-sans text-sm text-soft/65">
+            The available simulated schedule has no time-feasible route for this connection.
+          </p>
+        </div>
+      )}
+
+      {options.length > 0 && (
+        <div className="mt-4 space-y-5">
+          <ol aria-label="Ranked rescue alternatives" className="divide-y divide-soft/10 border-y border-soft/10">
+            {options.map((option, index) => (
+              <motion.li
+                key={`${option.flights.map((flight) => flight.id).join('-')}-${index}`}
+                initial={reduced ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduced ? 0 : 0.32, delay: reduced ? 0 : Math.min(index * 0.07, 0.35), ease: EASE }}
+                className="py-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[11px] tracking-[0.12em] text-gold">
+                      OPTION {String(index + 1).padStart(2, '0')} · {option.stops === 0 ? 'DIRECT' : `${option.stops} ${option.stops === 1 ? 'STOP' : 'STOPS'}`}
+                    </p>
+                    <p className="mt-1 font-display text-xl text-soft">
+                      {option.flights.map((flight) => flight.destination.iata_code).join(' → ')}
+                    </p>
+                    <p className="mt-1 font-sans text-sm text-soft/65">
+                      Arrives {formatAirportTime(option.arrival_at, original.destination.timezone)} · {formatAirportDate(option.arrival_at, original.destination.timezone)} ({formatUtcTime(option.arrival_at)})
+                    </p>
+                    <p className="mt-1 font-sans text-sm text-gold">
+                      {arrivalDifference(effectiveArrival(original), option.arrival_at)}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectedIndex === index ? 'primary' : 'ghost'}
+                    aria-pressed={selectedIndex === index}
+                    onClick={() => setSelectedIndex(index)}
+                  >
+                    Compare route
+                  </Button>
+                </div>
+                <ol aria-label={`Flights in option ${index + 1}`} className="mt-3 space-y-2">
+                  {option.flights.map((flight, legIndex) => (
+                    <li key={flight.id} className="flex flex-wrap items-center justify-between gap-2 border-l border-aviation/40 pl-3">
+                      <span className="font-mono text-xs text-soft">
+                        {String(legIndex + 1).padStart(2, '0')} · {flight.flight_number} · {flight.origin.iata_code} → {flight.destination.iata_code}
+                      </span>
+                      <span className="font-sans text-xs text-soft/55">
+                        {formatAirportTime(effectiveDeparture(flight), flight.origin.timezone)} – {formatAirportTime(effectiveArrival(flight), flight.destination.timezone)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-2 font-mono text-[10px] text-soft/50">
+                  Estimated time points: {option.data_completeness} of {option.flights.length * 2}
+                </p>
+              </motion.li>
+            ))}
+          </ol>
+
+          {selectedOption && (
+            <div aria-label={`Comparison for option ${selectedIndex + 1}`} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <ComparisonColumn
+                  title="Original"
+                  route={`${inbound.origin.iata_code} → ${inbound.destination.iata_code} → ${original.destination.iata_code}`}
+                  arrival={effectiveArrival(original)}
+                  timeZone={original.destination.timezone}
+                />
+                <ComparisonColumn
+                  title={`Alternative ${selectedIndex + 1}`}
+                  route={`${inbound.origin.iata_code} → ${inbound.destination.iata_code} → ${selectedOption.flights.map((flight) => flight.destination.iata_code).join(' → ')}`}
+                  arrival={selectedOption.arrival_at}
+                  timeZone={original.destination.timezone}
+                  emphasis
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.12em] text-soft/60" aria-label="Map route legend">
+                <span className="inline-flex items-center gap-2"><i aria-hidden="true" className="h-px w-5 border-t border-dashed border-soft/50" /> Original route</span>
+                <span className="inline-flex items-center gap-2"><i aria-hidden="true" className="h-[2px] w-5 bg-gold" /> Alternative route</span>
+              </div>
+              <FlightRouteMap
+                routes={[...originalRoutes, ...alternativeRoutes]}
+                heightClass="h-56 sm:h-64"
+                emptyMessage="Airport coordinates are not available for this comparison."
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function ComparisonColumn({
+  title,
+  route,
+  arrival,
+  timeZone,
+  emphasis = false,
+}: {
+  title: string
+  route: string
+  arrival: string
+  timeZone: string
+  emphasis?: boolean
+}) {
+  return (
+    <div className={`border-l-2 ${emphasis ? 'border-gold bg-gold/5' : 'border-soft/25 bg-[#081928]/60'} px-4 py-3`}>
+      <p className="eyebrow">{title}</p>
+      <p className="mt-2 font-mono text-xs text-soft">{route}</p>
+      <p className="mt-2 font-sans text-sm text-soft/70">
+        Arrival {formatAirportTime(arrival, timeZone)} · {formatAirportDate(arrival, timeZone)} ({formatUtcTime(arrival)})
+      </p>
+    </div>
+  )
+}
+
+function arrivalDifference(originalArrival: string, alternativeArrival: string): string {
+  const difference = Math.round((Date.parse(originalArrival) - Date.parse(alternativeArrival)) / 60_000)
+  if (!Number.isFinite(difference) || difference === 0) return 'Arrives at about the same time as the original'
+  return difference > 0
+    ? `${formatMinutes(difference)} earlier than the original`
+    : `${formatMinutes(Math.abs(difference))} later than the original`
 }
 
 function travelDateLabel(journey: JourneyRead): string | null {
