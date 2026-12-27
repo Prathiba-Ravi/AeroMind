@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.tsx'
 import { readOidcConfig, redeemAuthorizationCode } from '../auth/oidc.ts'
 import { Button } from '../components/ui/Button.tsx'
@@ -39,11 +39,11 @@ export function AuthCallbackPage() {
       sessionStorage.removeItem(RETURN_TO_KEY)
 
       if (params.has('error')) {
-        throw new Error('The identity provider did not complete sign-in. Please try again.')
+        throw new Error('Sign-in cancelled.')
       }
-      if (!config) throw new Error('Account access is not configured in this frontend.')
+      if (!config) throw new Error('Sign-in is unavailable.')
       if (!code || !returnedState || returnedState !== expectedState || !verifier) {
-        throw new Error('The sign-in response could not be verified. Please start again.')
+        throw new Error('Session expired. Sign in again.')
       }
 
       const accessToken = await redeemAuthorizationCode(config, code, verifier)
@@ -52,24 +52,22 @@ export function AuthCallbackPage() {
     }
 
     void complete().catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : 'Sign-in could not be completed.')
+      setError(reason instanceof Error ? reason.message : 'Sign-in failed.')
     })
   }, [navigate, setToken])
 
   return (
     <main className="min-h-screen bg-midnight px-4 py-16 text-soft sm:px-6">
       <div className="mx-auto max-w-md border-y border-soft/12 py-8">
-        <p className="eyebrow">Account access</p>
-        <h1 className="mt-3 font-display text-3xl text-soft">{error ? 'Sign-in needs attention' : 'Signing you in'}</h1>
+        <h1 className="font-display text-3xl text-soft">{error ? 'Sign-in failed' : 'Signing in'}</h1>
         {error ? (
           <>
             <p role="alert" className="mt-3 font-sans text-sm leading-relaxed text-red-200">{error}</p>
-            <Button href="/login" size="sm" className="mt-6">Back to sign in</Button>
+            <Button href="/login" size="sm" className="mt-6">Try again</Button>
           </>
         ) : (
-          <p role="status" aria-live="polite" className="mt-3 font-sans text-sm text-soft/65">Verifying your secure sign-in response…</p>
+          <p role="status" aria-live="polite" className="mt-3 font-sans text-sm text-soft/65">Please wait…</p>
         )}
-        <Link to="/" className="mt-5 block font-mono text-[10px] uppercase tracking-[0.12em] text-aviation hover:text-gold">Return to AeroMind</Link>
       </div>
     </main>
   )
