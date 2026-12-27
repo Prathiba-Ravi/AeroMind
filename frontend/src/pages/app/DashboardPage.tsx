@@ -116,11 +116,11 @@ export function DashboardPage() {
   return (
     <div className="space-y-9 sm:space-y-12">
       <header className="border-b border-soft/10 pb-7 sm:pb-8">
-        <p className="eyebrow">AeroMind flight deck · overview</p>
+        <p className="eyebrow">Overview</p>
         <div className="rule-gold mt-4" />
-        <h1 className="mt-5 font-display text-4xl font-medium tracking-[0.03em] text-soft sm:text-5xl">Journey Command</h1>
+        <h1 className="mt-5 font-display text-4xl font-medium tracking-[0.03em] text-soft sm:text-5xl">Dashboard</h1>
         <p className="mt-3 max-w-2xl font-sans text-sm leading-relaxed text-soft/75 sm:text-base">
-          Next departure, connection risks, and recent updates.
+          Next departure, connection risks, recent updates.
         </p>
       </header>
 
@@ -185,13 +185,12 @@ export function DashboardPage() {
             <p className="eyebrow">Route map</p>
             {next && <span className="font-mono text-[10px] text-soft/45">{routeSegments.length} leg{routeSegments.length === 1 ? '' : 's'}</span>}
           </div>
-          <FlightRouteMap routes={routeSegments} heightClass="h-64 sm:h-72 lg:h-full lg:min-h-72" emptyMessage={journeysQuery.isLoading ? 'Loading the next journey route…' : 'A route map appears when an upcoming journey is saved.'} />
+          <FlightRouteMap routes={routeSegments} heightClass="h-64 sm:h-72 lg:h-full lg:min-h-72" emptyMessage={journeysQuery.isLoading ? 'Loading route…' : 'Save a journey to see its route.'} />
         </section>
       </section>
 
       <section aria-labelledby="active-disruptions-title" className="grid gap-6 border-y border-soft/10 py-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-10 lg:py-7">
         <div>
-          <p className="eyebrow">Watch list</p>
           <div className="mt-2 flex items-center gap-2">
             <TriangleAlert size={17} aria-hidden="true" className="text-gold" />
             <h2 id="active-disruptions-title" className="font-display text-2xl text-soft">Active disruptions</h2>
@@ -233,7 +232,6 @@ export function DashboardPage() {
       <section aria-labelledby="recent-updates-title">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-soft/10 pb-3">
           <div>
-            <p className="eyebrow">Schedule record</p>
             <h2 id="recent-updates-title" className="mt-1 font-display text-2xl text-soft">Recent flight updates</h2>
           </div>
           <Link to="/app/flights" className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-aviation hover:text-gold">Flight explorer <ArrowRight size={12} aria-hidden="true" /></Link>

@@ -3,12 +3,12 @@ import type { DataSource } from '../../types/api.ts'
 
 const SOURCE_STYLES: Record<DataSource, { label: string; className: string }> = {
   MOCK: {
-    label: 'MOCK',
+    label: 'SAMPLE',
     className: 'border-gold/40 bg-gold/10 text-gold',
   },
   LIVE: {
     label: 'LIVE',
-    className: 'border-status-on-time/45 bg-status-on-time/10 text-[#34c98e]',
+    className: 'border-status-on-time/45 bg-status-on-time/10 text-status-on-time',
   },
   CACHED: {
     label: 'CACHED',
@@ -16,7 +16,7 @@ const SOURCE_STYLES: Record<DataSource, { label: string; className: string }> = 
   },
   UNAVAILABLE: {
     label: 'UNAVAILABLE',
-    className: 'border-status-cancelled/45 bg-status-cancelled/10 text-[#f06e6e]',
+    className: 'border-status-cancelled/45 bg-status-cancelled/10 text-status-cancelled',
   },
 }
 
@@ -37,7 +37,7 @@ export function SampleDataNotice({ compact = false }: { compact?: boolean }) {
   return (
     <div
       className={[
-        'flex items-center gap-2 rounded-[2px] border border-gold/25 bg-ocean/45 font-mono text-[10px] uppercase tracking-[0.14em] text-soft/80',
+        'flex items-center gap-2 rounded-[2px] border border-soft/15 bg-ocean/45 font-sans text-xs text-soft/75',
         compact ? 'px-2.5 py-1' : 'px-3 py-2',
       ].join(' ')}
     >

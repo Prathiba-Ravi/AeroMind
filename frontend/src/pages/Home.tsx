@@ -27,19 +27,28 @@ export default function Home() {
         </section>
 
         <section
-          id="destinations"
-          aria-label="Destinations"
-          className="border-t border-soft/10 bg-midnight px-6 py-24 md:px-12 lg:px-16"
+          id="how-it-works"
+          aria-label="How AeroMind works"
+          className="border-t border-soft/10 bg-midnight px-6 py-20 md:px-12 lg:px-16"
         >
           <div className="mx-auto max-w-7xl">
-            <p className="eyebrow">Destinations</p>
+            <p className="eyebrow">Connection rescue</p>
             <div className="rule-gold mt-4" />
             <h2 className="mt-6 font-display text-3xl font-medium tracking-[0.04em] text-soft/85 sm:text-4xl">
-              Discover your next stop
+              From delay to alternative
             </h2>
-            <p className="mt-3 max-w-lg font-sans text-sm leading-relaxed text-soft/55">
-              Coming soon.
-            </p>
+            <ol className="mt-9 grid gap-7 md:grid-cols-3 md:gap-10">
+              {[
+                ['01', 'Add flights'],
+                ['02', 'Watch the transfer'],
+                ['03', 'Compare possible routes'],
+              ].map(([step, label]) => (
+                <li key={step} className="border-t border-soft/15 pt-3">
+                  <span className="font-mono text-[10px] tracking-[0.12em] text-gold">{step}</span>
+                  <h3 className="mt-2 font-display text-xl text-soft">{label}</h3>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 

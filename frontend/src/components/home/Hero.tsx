@@ -543,12 +543,12 @@ export function Hero() {
                 transition={{ duration: 0.7, delay: 0.42, ease: EASE_OUT_EXPO }}
                 className="eyebrow"
               >
-                AeroMind · Flight Discovery
+                AeroMind · Connection rescue
               </motion.span>
             </div>
 
             {/* Line-by-line masked headline reveal (overflow-hidden + translateY) */}
-            <h1 className="mt-7 font-display text-[clamp(2.85rem,7.2vw,5.85rem)] font-medium uppercase leading-[0.98] tracking-[0.04em] text-soft">
+            <h1 className="mt-7 font-display text-[clamp(2.85rem,7.2vw,5.85rem)] font-medium leading-[0.98] tracking-[0.01em] text-soft">
               <span className="block overflow-hidden pb-1">
                 <motion.span
                   className="block"
@@ -556,7 +556,7 @@ export function Hero() {
                   animate={prefersReducedMotion ? undefined : { y: '0%', opacity: 1 }}
                   transition={{ duration: 0.95, delay: 0.38, ease: EASE_OUT_EXPO }}
                 >
-                  Your Next Journey
+                  Protect your
                 </motion.span>
               </span>
               <span className="block overflow-hidden pb-1">
@@ -566,7 +566,7 @@ export function Hero() {
                   animate={prefersReducedMotion ? undefined : { y: '0%', opacity: 1 }}
                   transition={{ duration: 0.95, delay: 0.52, ease: EASE_OUT_EXPO }}
                 >
-                  Starts Here.
+                  connection.
                 </motion.span>
               </span>
             </h1>
@@ -577,7 +577,7 @@ export function Hero() {
               transition={{ duration: 0.85, delay: 0.68, ease: EASE_OUT_EXPO }}
               className="mt-7 max-w-xl font-sans text-base font-light leading-relaxed tracking-[0.015em] text-soft/80 sm:text-lg"
             >
-              Spot delays, protect connections, and compare alternatives.
+              Track delays, transfer windows, and possible alternatives.
             </motion.p>
 
             <motion.div
@@ -594,9 +594,9 @@ export function Hero() {
                   className="transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1"
                 />
               </Button>
-              <Button href="#destinations" variant="secondary" size="lg">
+              <Button href="#how-it-works" variant="secondary" size="lg">
                 <Compass size={15} aria-hidden="true" />
-                Discover Destinations
+                How It Works
               </Button>
             </motion.div>
           </div>

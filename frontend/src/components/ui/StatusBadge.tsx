@@ -25,31 +25,31 @@ const FLIGHT_STATUS_MAP: Record<FlightStatus, StatusMeta> = {
   on_time: {
     label: 'On time',
     Icon: CheckCircle2,
-    textClass: 'text-[#34c98e]',
+    textClass: 'text-status-on-time',
     bgClass: 'bg-status-on-time/8',
   },
   delayed: {
     label: 'Delayed',
     Icon: AlertTriangle,
-    textClass: 'text-[#f2b84b]',
+    textClass: 'text-status-delayed',
     bgClass: 'bg-status-delayed/8',
   },
   cancelled: {
     label: 'Cancelled',
     Icon: XCircle,
-    textClass: 'text-[#f06e6e]',
+    textClass: 'text-status-cancelled',
     bgClass: 'bg-status-cancelled/8',
   },
   diverted: {
     label: 'Diverted',
     Icon: GitBranch,
-    textClass: 'text-[#9d85fa]',
+    textClass: 'text-status-diverted',
     bgClass: 'bg-status-diverted/8',
   },
   scheduled: {
     label: 'Scheduled',
     Icon: Clock,
-    textClass: 'text-[#94a3b8]',
+    textClass: 'text-status-scheduled',
     bgClass: 'bg-status-scheduled/8',
   },
 }
@@ -61,7 +61,7 @@ const RISK_LEVEL_MAP: Record<RiskLevel, RiskMeta> = {
     textClass: 'text-[#34c98e]',
     bgClass: 'bg-status-on-time/8',
     meterSteps: 4,
-    barClass: 'bg-[#34c98e]',
+    barClass: 'bg-status-on-time',
   },
   TIGHT: {
     label: 'Tight',
@@ -69,7 +69,7 @@ const RISK_LEVEL_MAP: Record<RiskLevel, RiskMeta> = {
     textClass: 'text-[#f2b84b]',
     bgClass: 'bg-status-delayed/8',
     meterSteps: 3,
-    barClass: 'bg-[#f2b84b]',
+    barClass: 'bg-status-delayed',
   },
   AT_RISK: {
     label: 'At risk',
@@ -77,7 +77,7 @@ const RISK_LEVEL_MAP: Record<RiskLevel, RiskMeta> = {
     textClass: 'text-[#f2b84b]',
     bgClass: 'bg-status-delayed/10',
     meterSteps: 2,
-    barClass: 'bg-[#f2b84b]',
+    barClass: 'bg-status-delayed',
   },
   MISSED: {
     label: 'Missed',
@@ -85,7 +85,7 @@ const RISK_LEVEL_MAP: Record<RiskLevel, RiskMeta> = {
     textClass: 'text-[#f06e6e]',
     bgClass: 'bg-status-cancelled/10',
     meterSteps: 1,
-    barClass: 'bg-[#f06e6e]',
+    barClass: 'bg-status-cancelled',
   },
 }
 

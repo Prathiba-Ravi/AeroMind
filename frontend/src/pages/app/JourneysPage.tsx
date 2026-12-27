@@ -406,7 +406,7 @@ export function JourneysPage() {
               <FlightRouteMap
                 routes={previewRoutes}
                 heightClass="h-56 sm:h-64"
-                emptyMessage="The map fills in when a chosen flight has airport coordinates."
+                emptyMessage="Map coordinates unavailable."
               />
             </div>
 

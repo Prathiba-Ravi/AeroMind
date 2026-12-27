@@ -7,7 +7,7 @@ import { Button } from '../ui/Button.tsx'
 const NAV_LINKS = [
   { label: 'Home', href: '#top' },
   { label: 'Explore Flights', href: '#explore' },
-  { label: 'Destinations', href: '#destinations' },
+  { label: 'How it works', href: '#how-it-works' },
   { label: 'About', href: '#about' },
 ] as const
 
@@ -131,7 +131,7 @@ export function Navbar() {
               size="sm"
               href="/signup"
             >
-              Sign Up
+              Create account
             </Button>
           </div>
 
@@ -186,7 +186,7 @@ export function Navbar() {
                   size="sm"
                   href="/signup"
                 >
-                  Sign Up
+                  Create account
                 </Button>
               </div>
             </motion.div>

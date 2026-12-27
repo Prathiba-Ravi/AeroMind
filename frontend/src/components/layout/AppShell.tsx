@@ -125,9 +125,6 @@ export function AppShell() {
 
         {/* Bottom system & sample-data rail */}
         <div className="space-y-3 border-t border-soft/10 p-4">
-          {isLiveLookup ? (
-            <p className="border border-aviation/30 bg-ocean/45 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-soft/75">Live lookup · external data</p>
-          ) : <SampleDataNotice />}
           <div className="flex items-center justify-between gap-2">
             <ApiStatusChip />
           </div>
@@ -182,7 +179,7 @@ export function AppShell() {
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-aviation">Live lookup · external data</span>
             ) : <SampleDataNotice compact />}
             <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-soft/50">
-              Connection Rescue · Public Preview
+              Connection Rescue
             </span>
           </div>
         </div>
