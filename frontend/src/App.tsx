@@ -4,6 +4,7 @@ import Home from './pages/Home.tsx'
 import { DashboardPage } from './pages/app/DashboardPage.tsx'
 import { FlightDetailPage } from './pages/app/FlightDetailPage.tsx'
 import { FlightsPage } from './pages/app/FlightsPage.tsx'
+import { JourneysPage } from './pages/app/JourneysPage.tsx'
 import { PlaceholderSectionPage } from './pages/app/PlaceholderSectionPage.tsx'
 
 export default function App() {
@@ -14,16 +15,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="flights" element={<FlightsPage />} />
         <Route path="flights/:flightId" element={<FlightDetailPage />} />
-        <Route
-          path="journeys"
-          element={
-            <PlaceholderSectionPage
-              stage="Coming in T19 – T20"
-              title="Journeys & Connection Rescue"
-              summary="Build multi-segment itineraries, inspect connection risk buffers, and explore possible schedule alternatives."
-            />
-          }
-        />
+        <Route path="journeys" element={<JourneysPage />} />
         <Route
           path="alerts"
           element={
