@@ -42,5 +42,5 @@ Status values: todo / done / blocked.
 - T25 Responsive and accessibility pass - done (responsive dashboard checks at 375, 768, and 1280px; compact mobile status and navigation; skip link, named landmarks, focus-visible controls)
 
 ## Final
-- T26 Docker setup — todo
+- T26 Docker setup - done (Postgres, API migrations and health check, and Nginx frontend; Docker CLI unavailable here, so container build/run not verified)
 - T27 README and architecture documentation — todo
