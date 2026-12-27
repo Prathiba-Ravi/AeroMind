@@ -1,0 +1,166 @@
+import { Bell, Compass, LayoutDashboard, Plane, Route, ShieldCheck } from 'lucide-react'
+import { motion } from 'motion/react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext.tsx'
+import { ApiStatusChip } from '../ui/ApiStatusChip.tsx'
+import { SampleDataNotice } from '../ui/DataSourceBadge.tsx'
+
+const APP_NAV_ITEMS = [
+  { label: 'Dashboard', to: '/app', icon: LayoutDashboard, end: true },
+  { label: 'Flights', to: '/app/flights', icon: Plane, end: false },
+  { label: 'Journeys', to: '/app/journeys', icon: Route, end: false },
+  { label: 'Alerts', to: '/app/alerts', icon: Bell, end: false },
+] as const
+
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1]
+
+export function AppShell() {
+  const { userLabel, isDevMode } = useAuth()
+  const location = useLocation()
+
+  return (
+    <div className="min-h-screen overflow-x-clip bg-midnight text-soft flex flex-col md:flex-row">
+      <a
+        href="#app-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-gold focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:uppercase focus:tracking-widest focus:text-midnight"
+      >
+        Skip to main content
+      </a>
+
+      {/* Desktop / Tablet Sidebar */}
+      <aside
+        aria-label="Flight deck navigation"
+        className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:justify-between border-r border-soft/10 bg-[#081928]"
+      >
+        <div>
+          {/* Brand header */}
+          <div className="flex h-20 items-center justify-between border-b border-soft/10 px-6">
+            <Link
+              to="/"
+              className="group inline-flex items-center gap-3 text-soft"
+              aria-label="AeroMind landing page"
+            >
+              <Compass
+                size={20}
+                aria-hidden="true"
+                className="text-gold transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:rotate-12"
+              />
+              <span className="font-display text-xl font-medium tracking-[0.16em] uppercase">
+                AeroMind
+              </span>
+            </Link>
+          </div>
+
+          {/* Primary nav */}
+          <nav aria-label="App sections" className="px-4 py-6">
+            <p className="eyebrow px-3 mb-3">Flight Deck</p>
+            <ul className="space-y-1">
+              {APP_NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      [
+                        'group flex items-center gap-3 rounded-[2px] px-3 py-2.5 text-sm font-medium transition-[background-color,color,border-color] duration-200 border-l-2',
+                        isActive
+                          ? 'border-gold bg-ocean/75 text-soft'
+                          : 'border-transparent text-soft/70 hover:bg-ocean/35 hover:text-soft',
+                      ].join(' ')
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <Icon
+                          size={16}
+                          aria-hidden="true"
+                          className={isActive ? 'text-gold' : 'text-aviation group-hover:text-gold'}
+                        />
+                        <span>{label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+
+        {/* Bottom system & sample-data rail */}
+        <div className="space-y-3 border-t border-soft/10 p-4">
+          <SampleDataNotice />
+          <div className="flex items-center justify-between gap-2">
+            <ApiStatusChip />
+          </div>
+          <div className="flex items-center gap-2 px-1 font-mono text-[10px] tracking-[0.12em] text-soft/55">
+            <ShieldCheck size={12} aria-hidden="true" className="text-aviation" />
+            <span>
+              {userLabel}
+              {isDevMode ? ' · DEV' : ''}
+            </span>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Top Bar (< 768px) */}
+      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-soft/10 bg-midnight/95 px-4 md:hidden">
+        <Link to="/" className="inline-flex items-center gap-2.5 text-soft">
+          <Compass size={18} aria-hidden="true" className="text-gold" />
+          <span className="font-display text-lg font-medium tracking-[0.14em] uppercase">
+            AeroMind
+          </span>
+        </Link>
+        <ApiStatusChip />
+      </header>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
+        {/* Persistent Sample Data Strip */}
+        <div className="border-b border-soft/10 bg-[#081928]/70 px-4 py-2.5 sm:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+            <SampleDataNotice compact />
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-soft/50">
+              Connection Rescue · Public Preview
+            </span>
+          </div>
+        </div>
+
+        <main id="app-main" className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
+          <div className="mx-auto min-w-0 max-w-6xl">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
+            >
+              <Outlet />
+            </motion.div>
+          </div>
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Bar (< 768px) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-4 border-t border-soft/12 bg-midnight/98 md:hidden"
+      >
+        {APP_NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              [
+                'flex flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors',
+                isActive ? 'text-gold' : 'text-soft/60 hover:text-soft',
+              ].join(' ')
+            }
+          >
+            <Icon size={17} aria-hidden="true" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}

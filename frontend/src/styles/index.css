@@ -8,6 +8,13 @@
   --color-gold: #d6b77b;
   --color-soft: #f3f5f6;
 
+  /* Status palette (always paired with icon + text) */
+  --color-status-on-time: #1f9d6b;
+  --color-status-delayed: #e8a317;
+  --color-status-cancelled: #d64545;
+  --color-status-diverted: #7a5af8;
+  --color-status-scheduled: #64748b;
+
   /* Typography */
   --font-display: "Cormorant Garamond", ui-serif, Georgia, serif;
   --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;

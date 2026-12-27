@@ -30,7 +30,7 @@ Status values: todo / done / blocked.
 - G2 Airport search endpoint (`GET /airports`) — done
 
 ## Frontend
-- T17 App shell, routing, API client, auth, and data-source indicators — todo
+- T17 App shell, routing, API client, auth, and data-source indicators — done
 - T18 Flight Explorer and Flight Detail — todo
 - T19 Journeys — todo
 - T20 Connection Rescue UI — todo
