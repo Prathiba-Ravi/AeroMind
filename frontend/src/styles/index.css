@@ -64,3 +64,18 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Harmonize OpenStreetMap tiles with Midnight Navy flight-deck palette */
+.aeromind-map-tiles {
+  filter: invert(1) hue-rotate(190deg) brightness(0.76) contrast(0.95) saturate(0.42);
+}
+
+.leaflet-control-attribution {
+  background: rgba(7, 21, 34, 0.85) !important;
+  color: rgba(243, 245, 246, 0.7) !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #d6b77b !important;
+}

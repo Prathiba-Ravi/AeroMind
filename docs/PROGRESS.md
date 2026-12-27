@@ -31,7 +31,7 @@ Status values: todo / done / blocked.
 
 ## Frontend
 - T17 App shell, routing, API client, auth, and data-source indicators — done
-- T18 Flight Explorer and Flight Detail — todo
+- T18 Flight Explorer and Flight Detail — done
 - T19 Journeys — todo
 - T20 Connection Rescue UI — todo
 - T21 Alerts and WebSockets — todo
